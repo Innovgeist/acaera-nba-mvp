@@ -1,6 +1,7 @@
-import { AlertTriangle, Flag, RotateCcw } from 'lucide-react';
+import { AlertTriangle, Flag, RotateCcw, Sparkles } from 'lucide-react';
+import { useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AwardPanel, GateList, ScoreRing, StackBar } from '../components/blocks';
 import { STATUS_LABEL } from '../components/Drawer';
 import { ModulePage, Note, ScreenIntro } from '../components/Shell';
@@ -14,6 +15,26 @@ import type { FileStatus } from '../types';
 const STATUS_COLOR: Record<FileStatus, string> = {
   not_started: '#94a3b8', in_progress: '#f59e0b', uploaded: '#429ccd', reviewed: '#1a425f', stale: '#dc2626',
 };
+
+/** Dismissible first-look help: three plain-language things to try. */
+function Welcome() {
+  const [open, setOpen] = useState(true);
+  if (!open) return null;
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-sky/40 bg-sky-50 px-4 py-3 text-sm text-navy" role="note">
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1.5 font-semibold"><Sparkles size={15} aria-hidden /> New here? Three quick things to try</p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-slate-800">
+          <li>Click any of the nine criterion tiles below to see its marks.</li>
+          <li>Open <strong>What-if simulator</strong> (tab above) and add one PhD faculty member.</li>
+          <li>Flip <strong>Tier I / Tier II</strong> in the top bar and watch the marks change.</li>
+        </ul>
+        <Link to="/guide" className="mt-1.5 inline-block text-xs font-semibold text-sky-700 underline">Open the full demo guide</Link>
+      </div>
+      <Btn size="sm" variant="outline" onClick={() => setOpen(false)}>Got it</Btn>
+    </div>
+  );
+}
 
 function Home() {
   const m = useModel();
@@ -31,6 +52,7 @@ function Home() {
   return (
     <>
       <ScreenIntro id="S1.1" goal="How many of the 1,000 marks are we on track for, which criteria are weakest, and what blocks a 6-year versus a 3-year award." />
+      <Welcome />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Self-assessed score">

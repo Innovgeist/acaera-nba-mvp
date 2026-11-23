@@ -34,7 +34,60 @@ export const MODULES: ModuleMeta[] = [
   { id: 'M15', name: 'Roles, Sign-off and Audit Trail', nav: 'Admin', path: '/planned/M15', reality: 'CONCEPT', priority: 'P2', scope: 'SAR Part C declaration', built: false },
 ];
 
-export const moduleById = (id: ModuleId): ModuleMeta => MODULES.find((m) => m.id === id)!;
+export interface ModuleHelp {
+  /** One plain-English sentence for a non-expert. */
+  plain: string;
+  /** Things to click during a demo. */
+  tryIt: string[];
+  /** Suggested talking point for the client. */
+  say: string;
+}
+
+/** Plain-language help for built modules. Used by the in-app Demo guide and the module header. */
+export const MODULE_HELP: Partial<Record<ModuleId, ModuleHelp>> = {
+  M0: {
+    plain: 'Pick the program, the accreditation tier (I or II), the academic year and who is using the tool.',
+    tryIt: ['Flip Tier I / Tier II in the top bar: marks and clause numbers change on every screen.', 'Change Role in the top bar: the landing page and what can be edited change.', 'Use "Restore sample data" on Tier and program to reset all demo edits.'],
+    say: 'One setup, and the whole workspace adapts to the college, the NBA tier and the person using it.',
+  },
+  M1: {
+    plain: 'A one-page scoreboard: total out of 1,000, a grade for each of the nine criteria, and what stands between the college and a 6-year award.',
+    tryIt: ['Click any criterion tile to see its sub-criteria and marks.', 'Click a line in Top risks to jump to the weak spot.', 'Open What-if simulator, add one PhD faculty member and watch the 30% gate turn green.'],
+    say: 'Leadership sees in 10 seconds where the college stands and what to fix first, instead of waiting for a consultant report.',
+  },
+  M2: {
+    plain: 'Checks the entry conditions for NBA and the award rules, and tells you what is blocking a 6-year or 3-year award.',
+    tryIt: ['Read the pre-qualifier checklist: each gate shows pass or fail with the reason.', 'Open Gap-closer: it says how many hires or changes are needed to pass a failing gate.'],
+    say: 'The college learns early whether it is even eligible, and exactly what closes the gap.',
+  },
+  M4: {
+    plain: 'Turns course marks into Course Outcome and Programme Outcome attainment, the part NBA reviewers examine most closely.',
+    tryIt: ['Open Course attainment sheet for CS301 and change a target or a mark.', 'See PO / PSO attainment update. CS302 is a draft and is left out of the roll-up until complete.', 'Open Gap list and hand-off to see unmet outcomes and queue improvement actions.'],
+    say: 'Faculty enter course data once; attainment, gaps and improvement actions follow automatically.',
+  },
+  M6: {
+    plain: 'Calculators for Criterion 4 (student performance): admissions, enrolment, success rate, academic results, placement and higher studies.',
+    tryIt: ['Change the number of students admitted or placed and watch the marks recompute.', 'Open Success rate to see how the batch base is worked out.'],
+    say: 'The formulas from the NBA manual are built in, so no one calculates marks by hand in spreadsheets.',
+  },
+  M7: {
+    plain: 'The faculty roster plus the Criterion 5 and 6 calculators: student-faculty ratio, qualifications, retention, development and research.',
+    tryIt: ['Open Faculty roster: staff are shown as F-001 style IDs (no names).', 'Open SFR calculator for the three-year ratio and marks.', 'Change faculty counts and see the dashboard total move.'],
+    say: 'Faculty data drives two criteria worth 220 marks; here it is entered once and reused everywhere.',
+  },
+  M11: {
+    plain: 'A tracker for the 38 files the NBA visiting team expects, with status, owner and links to the criteria they support.',
+    tryIt: ['Open File tracker and filter by status.', 'Open File detail to see what the file must contain.', 'Check Stale and missing alerts for what needs attention before the visit.'],
+    say: 'Visit-readiness becomes a visible checklist with owners, not a scramble the week before.',
+  },
+  M13: {
+    plain: 'Prepares the numbers for the official SAR and DCS submission and checks them for consistency.',
+    tryIt: ['Open DCS preview and Consistency checker.', 'Open Export and publish and try the CSV summary and Print / Save as PDF.'],
+    say: 'The same data produces the submission tables, so figures cannot disagree between sections.',
+  },
+};
+
+export const moduleById =(id: ModuleId): ModuleMeta => MODULES.find((m) => m.id === id)!;
 
 export interface RoleMeta {
   id: RoleId;

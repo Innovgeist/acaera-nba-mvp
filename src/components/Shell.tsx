@@ -1,7 +1,7 @@
-import { AlertTriangle, BookOpenCheck, CalendarClock, ClipboardCheck, Download, FolderOpen, Gauge, GraduationCap, LayoutDashboard, Lock, Plug, Settings, ShieldCheck, Target, Users, Wrench, Eye, FlaskConical, Building2, Layers, Info } from 'lucide-react';
+import { AlertTriangle, HelpCircle, BookOpenCheck, CalendarClock, ClipboardCheck, Download, FolderOpen, Gauge, GraduationCap, LayoutDashboard, Lock, Plug, Settings, ShieldCheck, Target, Users, Wrench, Eye, FlaskConical, Building2, Layers, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { NavLink, Outlet, useNavigate, useSearchParams } from 'react-router-dom';
-import { MODULES, ROLES, moduleById, type ModuleId, type ModuleMeta } from '../lib/modules';
+import { MODULES, MODULE_HELP, ROLES, moduleById, type ModuleId, type ModuleMeta } from '../lib/modules';
 import { cayLabel, useCanEdit, useModel, useStore } from '../store';
 import { NO_WHAT_IF } from '../lib/model';
 import { Btn, Callout, Chip, RealityTag, SampleChip, Select, Tabs, cn } from './ui';
@@ -77,6 +77,10 @@ function TopBar() {
             />
           </label>
 
+          <NavLink to="/guide" className="inline-flex items-center gap-1 rounded-md border border-white/30 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-navy-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky">
+            <HelpCircle size={14} aria-hidden /> Demo guide
+          </NavLink>
+
           <span className="rounded-full border border-amber-300 bg-amber-300 px-2.5 py-1 text-[11px] font-bold tracking-wide text-amber-950">
             SAMPLE DATA · CONCEPT PROTOTYPE
           </span>
@@ -113,7 +117,7 @@ function SideNav() {
       cn('flex items-center gap-2 rounded-md px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-sky',
         isActive ? 'bg-navy text-white' : m.built ? 'text-slate-700 hover:bg-navy-50' : 'text-slate-500 hover:bg-slate-100');
     return (
-      <NavLink key={m.id} to={m.path} end={m.path === '/'} className={cls}>
+      <NavLink key={m.id} to={m.path} end={m.path === '/'} className={cls} title={MODULE_HELP[m.id]?.plain ?? `${m.name}: planned for a later build`}>
         {ICONS[m.id]}
         <span className="flex-1">{m.nav}</span>
         {!m.built && <span className="rounded border border-slate-300 px-1 text-[10px] font-bold text-slate-500" title="Not in this build">{m.priority}</span>}
@@ -125,14 +129,19 @@ function SideNav() {
   const criteria: ModuleId[] = ['M3', 'M5', 'M4', 'M6', 'M7', 'M8', 'M9', 'M10'];
   return (
     <nav aria-label="Modules" className="w-60 shrink-0 border-r border-slate-200 bg-white p-3">
+      <NavLink to="/guide" className={({ isActive }) => cn('mb-3 flex items-center gap-2 rounded-md border border-sky/40 bg-sky-50 px-3 py-2 text-sm font-semibold text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-sky', isActive && 'ring-2 ring-sky')}>
+        <HelpCircle size={16} aria-hidden /> Start here: Demo guide
+      </NavLink>
+      <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">Overview</p>
       <div className="space-y-0.5">
-        {item(by('M0'))}
         {item(by('M1'))}
         {item(by('M2'))}
+        {item(by('M0'))}
       </div>
-      <p className="mb-1 mt-4 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">Criteria</p>
+      <p className="mb-1 mt-4 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">NBA criteria</p>
       <div className="space-y-0.5">{criteria.map((id) => item(by(id)))}</div>
-      <div className="mt-4 space-y-0.5 border-t border-slate-100 pt-3">
+      <p className="mb-1 mt-4 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">Evidence and output</p>
+      <div className="space-y-0.5">
         {(['M11', 'M12', 'M13', 'M14', 'M15'] as ModuleId[]).map((id) => item(by(id)))}
       </div>
       <p className="mt-5 px-3 text-[11px] leading-snug text-slate-500">
@@ -195,7 +204,8 @@ export function ModulePage({ id, screens }: { id: ModuleId; screens: ScreenDef[]
           <div>
             <p className="text-xs font-bold text-sky-700">{meta.id} · Priority {meta.priority}</p>
             <h1 className="text-xl font-bold text-navy">{meta.name}</h1>
-            <p className="mt-0.5 text-xs text-slate-600">NBA scope: {meta.scope}</p>
+            {MODULE_HELP[id] && <p className="mt-1 max-w-2xl text-sm text-slate-700">{MODULE_HELP[id]!.plain}</p>}
+            <p className="mt-0.5 text-xs text-slate-500">NBA scope: {meta.scope}</p>
           </div>
           <div className="flex flex-col items-end gap-1.5">
             <div className="flex items-center gap-2">

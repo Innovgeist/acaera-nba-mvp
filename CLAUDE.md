@@ -1,0 +1,46 @@
+# Acaera NBA Readiness Prototype - Claude guide
+
+Clickable **frontend-only wireframe** of an NBA (National Board of Accreditation) readiness tool. No backend, no auth, no API calls. All data is fictional sample data, held in memory (resets on reload).
+
+Full detail: `docs/REFERENCE.md` (read it before changing formulas, data or module scope).
+Source inputs (one level up, `C:\Users\sales\Desktop\Gradeguru\`): `Acaera_NBA_Wireframe_Build_Spec_v0.1.md` (the spec) and `criteria_register.json` (copied to `src/data/`). `gradeguru-lms/` is a style/reference source only.
+
+## Commands
+- `npm install` then `npm run dev` (Vite; port 5173, or 5174 if taken)
+- `npm test` (vitest, 14 formula tests - must stay green)
+- `npx tsc --noEmit` (strict TS - must stay clean)
+- `npm run build`
+
+## Stack
+React 18, Vite 5, TypeScript strict, Tailwind v3, Recharts, Zustand + immer, react-router HashRouter, lucide-react, vitest.
+Brand: Dark Navy `#1a425f` (`navy-*`), Sky Blue `#429ccd` (`sky-*`) in `tailwind.config.js`.
+
+## Hard rules (from the user)
+1. **All NBA formulas live only in `src/lib/nba.ts`** as pure functions. `model.ts` composes them; pages/components never re-implement a formula.
+2. Every module page shows its **reality tag** (PARTLY LIVE or CONCEPT) and a **SAMPLE DATA** marker (`RealityTag`, `SampleChip`, via `ModulePage`).
+3. **Never show student names or PAN numbers.** Faculty are pseudonyms (F-001...). PAN is fully masked.
+4. **No backend.** Do not add servers, fetches, or persistence beyond in-memory Zustand.
+5. Sample college: Demo College of Engineering, Lucknow, Tier II, CAY 2025-26 (spec Section 6). Numbers must keep reproducing: total 698.35, PhD share 29.98%, SFR 18.34, enrolment 83.06, placement 64.46.
+6. Scope is phased: **P0 built** (M0, M1, M2, M4, M6, M7, M11, M13). Do **not** start P1/P2 without the user's go-ahead.
+7. Confirm before destructive shell commands. Do not kill all node processes (a blanket `taskkill /IM node.exe` was denied once).
+
+## Layout
+- `src/lib/nba.ts` formulas; `nba.test.ts` tests against spec Section 6
+- `src/lib/model.ts` derived model (`deriveModel`, `topRisks`, `courseResults`, `outcomeTable`, `evidenceFor`)
+- `src/lib/register.ts` register helpers (`rowId`, `clauseOf`, `marksOf`, `linkMatches`); tier toggle swaps clause and marks per tier
+- `src/lib/modules.ts` module metadata + ROLES; `formulas.ts` formula text for the drawer
+- `src/data/sample.ts` `initialData()`; `criteria_register.json` the register
+- `src/store.ts` Zustand store; hooks `useModel`, `useBaseline`, `useCanEdit`
+- `src/components/` `ui.tsx` primitives, `Shell.tsx` layout + `ModulePage`, `Drawer.tsx`, `blocks.tsx`
+- `src/pages/` one file per module; `Planned.tsx` placeholder for unbuilt modules
+- `src/App.tsx` routes
+
+## Conventions
+- New module page: wrap in `ModulePage` (gives header, reality tag, sample chip, `?s=` tabs, read-only banner). Add route in `App.tsx`, flip `built: true` in `modules.ts`.
+- Editable inputs go through the store; derive everything else. Dashboard total must equal the sum of sub-criterion rows.
+- Read-only roles are enforced with `<fieldset disabled>` (`useCanEdit`).
+- Accessibility: grade chips always show the letter, charts need a text alternative, tablists are keyboard navigable.
+- Print CSS hides chrome; watermark is `body::after` in `index.css`.
+
+## Open assumptions awaiting user confirmation
+See "Assumptions" in `docs/REFERENCE.md` (success-rate base 118/116, 5.4 provision mark, band interpolation, Tier I scaling, CS302 added).

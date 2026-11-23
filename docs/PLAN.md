@@ -54,3 +54,7 @@ Definition of done for each module: tsc clean, tests green, build OK, browser ch
 - Edits in memory only; "Restore sample data" in M0.
 - Faculty shown as pseudonyms; PAN fully masked.
 - Planned modules show a placeholder, not hidden.
+
+## 8. Update 2026-11-23: sign-in, branches, pending actions
+Done: dummy sign-in with role dropdown; Director and Dean replace Principal (same view and power); four branches with their own data and a branch switcher; HoD scoped to own department; Professor scoped to own courses with course tabs; Pending actions page and role homes with who-it-is-waiting-on and due dates; Notify placeholder; planned-module pages with summary, weightage and phase. 21 tests pass.
+Next candidates: real notifications (read tasks.ts), assign/reassign tasks, P1 modules (M3, M5, M9, M10, M12), P2 (M8, M14, M15).

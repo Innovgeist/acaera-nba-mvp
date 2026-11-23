@@ -96,6 +96,8 @@ export interface RoleMeta {
   persona: string;
   landing: string;
   cares: string;
+  /** What this role can do, in one line, for the sign-in page. */
+  scope: string;
   editable: ModuleId[];
   /** Modules this role can open. Others are hidden from the nav and blocked by the route guard. */
   nav: ModuleId[];
@@ -105,28 +107,90 @@ export interface RoleMeta {
   seesPlanned: boolean;
   /** Show the eligibility strip under the top bar. */
   strip: boolean;
+  /** May switch between branches (departments). HoD and Professor are tied to one branch. */
+  switchBranch: boolean;
 }
 
 const ALL_BUILT: ModuleId[] = ['M0', 'M1', 'M2', 'M4', 'M6', 'M7', 'M11', 'M13'];
+const COLLEGE_NAV: ModuleId[] = ['M1', 'M2', 'M4', 'M6', 'M7', 'M11', 'M13'];
 
-/** Spec S0.1 / 3.2: role changes the landing page, the navigation and which cards are editable. No authentication. */
+/** Role changes the landing page, the navigation, the branch scope and which cards are editable. No authentication. */
 export const ROLES: RoleMeta[] = [
-  { id: 'iqac', label: 'IQAC Coordinator', persona: 'IQAC Coordinator', landing: '/', cares: 'Completeness, deadlines, one place for evidence', editable: ALL_BUILT, nav: ALL_BUILT, home: false, seesPlanned: true, strip: true },
-  { id: 'principal', label: 'Principal', persona: 'Principal', landing: '/home', cares: 'Will we qualify, for how many years, what is blocking us', editable: ['M1'], nav: ['M1', 'M2', 'M13'], home: true, seesPlanned: false, strip: true },
-  { id: 'hod', label: 'Head of Department', persona: 'Head of Department, CSE', landing: '/home', cares: "My program's numbers, my faculty's missing documents", editable: ['M4', 'M7', 'M11'], nav: ['M4', 'M6', 'M7', 'M11'], home: true, seesPlanned: false, strip: true },
-  { id: 'faculty', label: 'Faculty', persona: 'Faculty F-014 (CSE)', landing: '/home', cares: 'Entering course data once; seeing attainment for my courses', editable: ['M4'], nav: ['M4'], home: true, seesPlanned: false, strip: false },
-  { id: 'office', label: 'Office owner (Registrar / T&P / Library / Accounts)', persona: 'Office owner (Registrar, T&P, Library, Accounts)', landing: '/home', cares: 'Clear asks: which file, which year', editable: ['M6', 'M11'], nav: ['M6', 'M11'], home: true, seesPlanned: false, strip: false },
-  { id: 'consultant', label: 'External consultant', persona: 'External consultant (read-only)', landing: '/', cares: 'Mock scoring, comments', editable: [], nav: ALL_BUILT, home: false, seesPlanned: true, strip: true },
+  { id: 'director', label: 'Director', persona: 'Director (college level)', landing: '/home', cares: 'Which branches are on track, what is delayed and who it is waiting on', scope: 'All branches. Chooses a branch to explore.', editable: ['M1'], nav: COLLEGE_NAV, home: true, seesPlanned: true, strip: true, switchBranch: true },
+  { id: 'dean', label: 'Dean', persona: 'Dean (college level)', landing: '/home', cares: 'Which branches are on track, what is delayed and who it is waiting on', scope: 'All branches. Same view and power as the Director.', editable: ['M1'], nav: COLLEGE_NAV, home: true, seesPlanned: true, strip: true, switchBranch: true },
+  { id: 'hod', label: 'Head of Department', persona: 'Head of Department', landing: '/home', cares: "My department's numbers and what my professors have not finished", scope: 'Own department only, in full detail.', editable: ['M4', 'M7', 'M11'], nav: ['M1', 'M2', 'M4', 'M6', 'M7', 'M11'], home: true, seesPlanned: false, strip: true, switchBranch: false },
+  { id: 'faculty', label: 'Professor', persona: 'Professor', landing: '/home', cares: 'Entering course data once; seeing what is pending in each of my courses', scope: 'Own courses only. Can switch between the courses they teach.', editable: ['M4'], nav: ['M4'], home: true, seesPlanned: false, strip: false, switchBranch: false },
+  { id: 'iqac', label: 'IQAC Coordinator', persona: 'IQAC Coordinator', landing: '/', cares: 'Completeness, deadlines, one place for evidence', scope: 'Everything, all branches. Edits all built modules.', editable: ALL_BUILT, nav: ALL_BUILT, home: false, seesPlanned: true, strip: true, switchBranch: true },
+  { id: 'office', label: 'Office owner (Registrar / T&P / Library / Accounts)', persona: 'Office owner (Registrar, T&P, Library, Accounts)', landing: '/home', cares: 'Clear asks: which file, which year', scope: 'Only the files their office must provide.', editable: ['M6', 'M11'], nav: ['M6', 'M11'], home: true, seesPlanned: false, strip: false, switchBranch: false },
+  { id: 'consultant', label: 'External consultant', persona: 'External consultant (read-only)', landing: '/', cares: 'Mock scoring, comments', scope: 'Everything, read-only.', editable: [], nav: ALL_BUILT, home: false, seesPlanned: true, strip: true, switchBranch: true },
 ];
 
 export const roleById = (id: RoleId): RoleMeta => ROLES.find((r) => r.id === id)!;
 
-/** Route guard: may this role open this path? /home and /guide are open to everyone. */
+/** Route guard: may this role open this path? /home, /pending and /guide are open to everyone signed in. */
 export function canOpen(role: RoleId, pathname: string): boolean {
   const r = roleById(role);
-  if (pathname === '/guide') return true;
+  if (pathname === '/guide' || pathname === '/pending') return true;
   if (pathname === '/home') return r.home;
   if (pathname.startsWith('/planned/')) return r.seesPlanned;
   const m = MODULES.find((x) => x.path === pathname);
   return m ? r.nav.includes(m.id) : true;
 }
+
+export interface ModuleSummary {
+  /** What the module is, in two sentences. */
+  summary: string;
+  /** What it will do for the user. */
+  does: string[];
+  /** Which build phase it belongs to. */
+  phase: string;
+  /** Used when the module carries no marks of its own. */
+  noMarks?: string;
+}
+
+/** Short summaries for modules that are planned but not built, shown on their placeholder pages. */
+export const MODULE_SUMMARY: Partial<Record<ModuleId, ModuleSummary>> = {
+  M3: {
+    summary: 'Criterion 1 covers the outcome-based curriculum: vision and mission, programme outcomes, curriculum design and how it is reviewed. This module keeps the PEOs, POs and curriculum mapping in one place.',
+    does: ['Maintain vision, mission, PEOs and POs with the approval trail', 'Map courses to outcomes and show coverage gaps', 'Track curriculum revisions and stakeholder feedback'],
+    phase: 'P1 (second build wave)',
+  },
+  M5: {
+    summary: 'Criteria 2 and 3.1 to 3.6 cover teaching-learning and assessment: how courses are delivered and how students are assessed. The module collects the evidence and scores it against the manual.',
+    does: ['Record course delivery plans and assessment methods', 'Check question papers and assignments against course outcomes', 'Link the evidence to the right sub-criteria'],
+    phase: 'P1 (second build wave)',
+  },
+  M8: {
+    summary: 'Criterion 7 covers facilities and technical support: laboratories, equipment, library and the staff who run them. The module tracks adequacy and maintenance.',
+    does: ['List laboratories, equipment and utilisation', 'Track technical staff and maintenance records', 'Score adequacy against the manual'],
+    phase: 'P2 (later build wave)',
+  },
+  M9: {
+    summary: 'Criterion 8 covers continuous improvement: acting on gaps found in outcomes and audits and showing the result. The module turns gaps from attainment and eligibility into tracked actions.',
+    does: ['Receive improvement actions queued from the attainment and eligibility screens', 'Assign owners and due dates and show closure', 'Show before and after evidence for the visiting team'],
+    phase: 'P1 (second build wave)',
+  },
+  M10: {
+    summary: 'Criterion 9 covers student support and governance: mentoring, grievance handling, governing bodies and policies. It has 14 sub-criteria, so the module is a structured checklist.',
+    does: ['Capture policies, committees and minutes against each sub-criterion', 'Track student support schemes and outcomes', 'Show which sub-criteria still lack evidence'],
+    phase: 'P1 (second build wave)',
+  },
+  M12: {
+    summary: 'Visit-day mode and mock evaluation prepare the college for the NBA visit: the schedule, who presents what, and a practice scoring run.',
+    does: ['Show the visit schedule and who is responsible for each slot', 'Open the right evidence file in one click during the visit', 'Run a mock evaluation and list weak spots'],
+    phase: 'P1 (second build wave)',
+    noMarks: 'No marks of its own. It supports every criterion during the visit.',
+  },
+  M14: {
+    summary: 'The integration hub lets the college bring data in from existing systems (ERP, exam results, library) through an import file instead of typing it again.',
+    does: ['Import student, faculty and result data from files', 'Match imported data to the right screens', 'Show what was imported and when'],
+    phase: 'P2 (later build wave)',
+    noMarks: 'No marks of its own. It feeds data to other modules.',
+  },
+  M15: {
+    summary: 'Roles, sign-off and audit trail make the product accountable: who entered what, who approved it, and the declaration that goes with the SAR.',
+    does: ['Real user accounts and role assignment', 'Sign-off steps before submission', 'A history of every change'],
+    phase: 'P2 (later build wave)',
+    noMarks: 'No marks of its own. It governs how the submission is approved.',
+  },
+};

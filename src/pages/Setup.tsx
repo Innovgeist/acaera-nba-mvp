@@ -3,6 +3,7 @@ import { ModulePage, Note, ScreenIntro } from '../components/Shell';
 import { Btn, Callout, Card, Chip, Field, Select, TextInput, cn, td, th } from '../components/ui';
 import { yearHeader, yearLabel, offsetName, batchNames } from '../lib/model';
 import { ROLES, MODULES } from '../lib/modules';
+import { branchById } from '../data/branches';
 import { CRITERIA } from '../lib/register';
 import { cayLabel, useStore } from '../store';
 import type { Tier } from '../types';
@@ -12,12 +13,12 @@ const OWNERS = ['Central Government', 'State Government', 'Government Aided', 'S
 const suggestTier = (t: string): Tier | null => (['Institute of National Importance', 'Deemed University', 'University', 'Autonomous'].includes(t) ? 'I' : t === 'Non-Autonomous (Affiliated)' ? 'II' : null);
 
 function RoleChooser() {
-  const { role, setRole } = useStore();
+  const { role, signIn, branch } = useStore();
   const nav = useNavigate();
   return (
     <>
       <ScreenIntro id="S0.1" goal="Let the presenter switch persona without a real login." />
-      <Callout tone="info">Demo only. There is no authentication: the role changes the landing page and which cards are editable. The same control is in the top bar.</Callout>
+      <Callout tone="info">Demo only. There is no authentication: the role changes the landing page and which cards are editable. The real switch is Sign out, then the sign-in page.</Callout>
       <Card pad={false}>
         <table className="w-full">
           <thead><tr><th className={th}>Role</th><th className={th}>Cares about</th><th className={th}>Lands on</th><th className={th}>Can edit</th><th className={th} /></tr></thead>
@@ -28,7 +29,7 @@ function RoleChooser() {
                 <td className={td}>{r.cares}</td>
                 <td className={td}>{MODULES.find((m) => m.path === r.landing)?.nav ?? 'Dashboard'}</td>
                 <td className={td}>{r.editable.length ? r.editable.join(', ') : 'none (read-only)'}</td>
-                <td className={td}><Btn size="sm" variant={role === r.id ? 'ghost' : 'outline'} onClick={() => { setRole(r.id); nav(r.landing); }}>{role === r.id ? 'Current' : 'Use this role'}</Btn></td>
+                <td className={td}><Btn size="sm" variant={role === r.id ? 'ghost' : 'outline'} onClick={() => { signIn({ role: r.id, branch, person: r.id === 'faculty' ? branchById(branch).professors[0] : undefined }); nav(r.landing); }}>{role === r.id ? 'Current' : 'Use this role'}</Btn></td>
               </tr>
             ))}
           </tbody>
@@ -128,7 +129,8 @@ function InstituteProfile() {
 }
 
 function TierProgram() {
-  const { tier, setTier, data, mutate, program, setProgram, resetData, notify } = useStore();
+  const { tier, setTier, data, mutate, resetData, notify } = useStore();
+  const program = data.programs[0].name;
   const sug = suggestTier(data.institute.type);
   return (
     <>
@@ -152,8 +154,8 @@ function TierProgram() {
 
         <div className="space-y-4">
           <Card title="Program selector">
-            <Select ariaLabel="Program" value={program} onChange={setProgram} options={[{ value: program, label: program }]} className="w-full" />
-            <p className="mt-2 text-xs text-slate-600">Each program keeps its own criteria 1 to 8 data. Criterion 9 is institute-level except 9.8 (program budget). One program in this sample application.</p>
+            <Select ariaLabel="Program" value={program} onChange={() => undefined} options={[{ value: program, label: program }]} className="w-full" />
+            <p className="mt-2 text-xs text-slate-600">Each program keeps its own criteria 1 to 8 data. Criterion 9 is institute-level except 9.8 (program budget). Each branch has its own sample data; switch branch from the top bar.</p>
           </Card>
           <Card title="Eligibility strip inputs">
             <div className="space-y-2 text-sm">

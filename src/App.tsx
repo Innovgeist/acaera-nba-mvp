@@ -11,11 +11,14 @@ import RoleHome from './pages/RoleHome';
 import Performance from './pages/Performance';
 import Planned from './pages/Planned';
 import Setup from './pages/Setup';
+import SignIn from './pages/SignIn';
+import Pending from './pages/Pending';
 
 export default function App() {
   return (
     <HashRouter>
       <Routes>
+        <Route path="signin" element={<SignIn />} />
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="setup" element={<Setup />} />
@@ -27,6 +30,7 @@ export default function App() {
           <Route path="export" element={<Export />} />
           <Route path="guide" element={<Guide />} />
           <Route path="home" element={<RoleHome />} />
+          <Route path="pending" element={<Pending />} />
           <Route path="planned/:id" element={<Planned />} />
           <Route path="*" element={<Dashboard />} />
         </Route>

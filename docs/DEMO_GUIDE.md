@@ -73,16 +73,30 @@ NBA: National Board of Accreditation. SAR: Self-Assessment Report. DCS: Data Cap
 - Edits reset on reload; do not refresh mid-demo.
 - Unbuilt modules show only a scope placeholder.
 
-## 10. Demo by role (View as, top bar)
-The menu, the home page and what can be edited all change with the role, like a live product. Pages outside a role redirect to its workspace with a short message.
+## 10. Sign-in and roles
+The app opens on a **dummy sign-in page**. Pick a role from the dropdown (no password), then a branch or professor where asked. Use **Sign out** (top right) to become someone else. Menu, home page, data scope and edit rights all follow the role, and pages outside a role redirect to its workspace.
 
-| Role | Lands on | Menu | Can edit |
-|---|---|---|---|
-| IQAC Coordinator | Dashboard | Everything, including planned modules | All built modules |
-| Principal | My workspace: score, "can we get 6 years?", top risks, blockers | Dashboard, Eligibility, Export | Dashboard what-if only |
-| Head of Department | My workspace: C4/C5/C6 marks, SFR, PhD share, documents waiting | Attainment, Student Performance, Faculty, Evidence Vault | Attainment, Faculty, Evidence |
-| Faculty (F-014) | My workspace: my course CS301, status, next step | Attainment only | Attainment |
-| Office owner | My workspace: the files my office must provide, with progress | Student Performance, Evidence Vault | Both |
-| External consultant | Dashboard | Everything | Read-only |
+Four branches have their own sample data: **CSE, IT, ECE, MECH**. CSE is the spec sample. ECE is the weakest (PhD share about 11%, most overdue items); MECH is the healthiest on pending work.
 
-Tip: pick the role that matches the person in the room, then follow their workspace. For the full story, start as IQAC Coordinator.
+| Role | Sees | Pending view |
+|---|---|---|
+| Director and Dean (same view and power) | All branches. "My workspace" compares the four branches; pick one to open its full dashboard. Branch selector in the top bar. | All branches: most overdue first, who it is waiting on, Notify button |
+| Head of Department | Own department only, in full detail: dashboard, eligibility, attainment, student performance, faculty, evidence | Department roll-up grouped by who it is waiting on (professors, offices) |
+| Professor | Own courses only. Course tabs (e.g. CS301, CS303 for F-014) | Pending items per selected course |
+| IQAC Coordinator | Everything, all branches, edits all built modules | Everything |
+| Office owner | Only the files their office must provide | Their files |
+| External consultant | Everything, read-only | Everything |
+
+### Suggested 10-minute script
+1. **Sign in as Director.** Four branches at a glance; ECE "needs most attention"; show the most overdue list and press Notify (a message says real notifications come later).
+2. **Explore ECE.** Open its dashboard, then Pending actions: items grouped by who they wait on.
+3. **Sign out, sign in as HoD, ECE.** Same data but only their department; pending grouped by professor and office.
+4. **Sign in as Professor F-014 (CSE).** Two courses; pick a course tab to see only that course's pending items. Open the course sheet and enter data in Attainment.
+5. **Sign in as Office owner.** Only their files and progress.
+6. **Close on a planned module** (Governance) to show summary, weightage and phase, then the Demo guide.
+
+### How "pending" works
+Tasks are generated from the sample data: evidence files not started, in progress or stale; course sheets with marks missing; outcomes below target; award gates not met. Each has an owner and a due date relative to today, so the demo always shows a mix of overdue, due soon and on track. One file in the sample has no owner and shows as "Unassigned". This single list is what the future notification system will read; the Notify button is the placeholder for it.
+
+## 11. Planned modules in the app
+Planned modules (greyed in the menu for Director, Dean, IQAC and consultant) have a page with a plain summary, what they will do, their **weightage** (marks and % of 1,000, read from the criteria register) and the build phase.

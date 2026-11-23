@@ -1,7 +1,17 @@
 import type { Tier } from './lib/nba';
 export type { Tier };
 
-export type RoleId = 'iqac' | 'principal' | 'hod' | 'faculty' | 'office' | 'consultant';
+export type RoleId = 'iqac' | 'director' | 'dean' | 'hod' | 'faculty' | 'office' | 'consultant';
+export type BranchId = 'CSE' | 'IT' | 'ECE' | 'MECH';
+
+/** Demo sign-in session. No authentication: just who the presenter is pretending to be. */
+export interface Session {
+  role: RoleId;
+  /** For HoD and Professor this is fixed; others may switch branch. */
+  branch: BranchId;
+  /** Professor id such as F-014 (faculty role only). */
+  person?: string;
+}
 export type Reality = 'PARTLY LIVE' | 'CONCEPT';
 
 export type Degree = 'PhD' | 'M.Tech';

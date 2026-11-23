@@ -2,9 +2,11 @@ import { ArrowRight, CheckCircle2, CircleDashed, Lightbulb, MousePointerClick, P
 import { Link } from 'react-router-dom';
 import { Callout, Card, Chip, RealityTag, SampleChip } from '../components/ui';
 import { MODULES, MODULE_HELP, ROLES } from '../lib/modules';
+import { useModel } from '../store';
+import { moduleWeight } from './Planned';
 
 const STEPS: { title: string; path: string; action: string; why: string }[] = [
-  { title: '1. Show the scoreboard', path: '/', action: 'Open Dashboard. Point at the score ring and the nine criterion tiles.', why: 'Where the college stands today, in one glance.' },
+  { title: '1. Sign in as Director', path: '/signin', action: 'Sign out, then sign in as Director. Show the four branches at a glance and the most overdue items.', why: 'Where the college stands today, in one glance.' },
   { title: '2. Show what blocks the award', path: '/eligibility', action: 'Open Eligibility. Show the failing PhD gate (under 30%).', why: 'Clear, rule-based reasons, not opinions.' },
   { title: '3. Fix it live', path: '/?s=S1.3', action: 'Open What-if simulator. Add one PhD faculty member.', why: 'The gate turns green and the score changes. This is the "wow" moment.' },
   { title: '4. Show real calculation', path: '/attainment', action: 'Open Attainment. Edit a CS301 value and watch PO attainment change.', why: 'Formulas from the NBA manual are built in.' },
@@ -26,6 +28,7 @@ const GLOSSARY: [string, string][] = [
 ];
 
 export default function Guide() {
+  const model = useModel();
   const planned = MODULES.filter((m) => !m.built);
   const built = MODULES.filter((m) => m.built);
   return (
@@ -99,7 +102,7 @@ export default function Guide() {
           {planned.map((m) => (
             <li key={m.id} className="flex items-start gap-2 text-sm text-slate-700">
               <CircleDashed size={14} className="mt-0.5 shrink-0 text-slate-400" aria-hidden />
-              <span><strong>{m.id}</strong> {m.name} <span className="text-xs text-slate-500">({m.priority})</span></span>
+              <span><strong>{m.id}</strong> {m.name} <span className="text-xs text-slate-500">({m.priority}{(() => { const w = moduleWeight(model, m); return w ? ', ' + w.marks + ' marks, ' + w.pct.toFixed(0) + '%' : ', no marks of its own'; })()})</span></span>
             </li>
           ))}
         </ul>

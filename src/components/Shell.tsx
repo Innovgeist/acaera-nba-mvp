@@ -1,8 +1,10 @@
-import { AlertTriangle, Home, HelpCircle, BookOpenCheck, CalendarClock, ClipboardCheck, Download, FolderOpen, Gauge, GraduationCap, LayoutDashboard, Lock, Plug, Settings, ShieldCheck, Target, Users, Wrench, Eye, FlaskConical, Building2, Layers, Info } from 'lucide-react';
+import { AlertTriangle, Home, HelpCircle, ListChecks, LogOut, UserCircle2, BookOpenCheck, CalendarClock, ClipboardCheck, Download, FolderOpen, Gauge, GraduationCap, LayoutDashboard, Lock, Plug, Settings, ShieldCheck, Target, Users, Wrench, Eye, FlaskConical, Building2, Layers, Info } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { MODULES, MODULE_HELP, ROLES, canOpen, moduleById, roleById, type ModuleId, type ModuleMeta } from '../lib/modules';
 import { cayLabel, useCanEdit, useModel, useStore } from '../store';
+import { BRANCHES } from '../data/branches';
+import { countBy, useTasks } from '../lib/tasks';
 import { NO_WHAT_IF } from '../lib/model';
 import { Btn, Callout, Chip, RealityTag, SampleChip, Select, Tabs, cn } from './ui';
 import { SubCriterionDrawer } from './Drawer';
@@ -29,11 +31,11 @@ const ICONS: Record<ModuleId, ReactNode> = {
 };
 
 function TopBar() {
-  const { tier, setTier, cayStart, setCay, role, setRole, program, setProgram, data } = useStore();
+  const { tier, setTier, cayStart, setCay, role, session, branch, setBranch, signOut, data } = useStore();
   const nav = useNavigate();
-  const years = [cayStart - 1, cayStart, cayStart + 1].filter((y) => y >= 2024);
+  const r = roleById(role);
   const cayOptions = Array.from(new Set([2024, 2025, 2026, 2027, cayStart])).sort().map((y) => ({ value: y, label: `CAY ${cayLabel(y)}` }));
-  void years;
+  const who = role === 'faculty' && session?.person ? `Professor ${session.person}` : r.label.split(' (')[0];
   return (
     <header className="sticky top-0 z-40 bg-navy text-white shadow">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
@@ -44,10 +46,16 @@ function TopBar() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 lg:ml-auto">
-          <label className="flex items-center gap-1.5 text-xs text-sky-100">
-            Program
-            <Select ariaLabel="Program" value={program} onChange={setProgram} options={[{ value: program, label: 'B.Tech CSE (applied)' }]} className="!border-white/30 !bg-navy-700 !text-white" />
-          </label>
+          {role !== 'office' && (
+            r.switchBranch ? (
+              <label className="flex items-center gap-1.5 text-xs text-sky-100">
+                Branch
+                <Select ariaLabel="Branch" value={branch} onChange={setBranch} options={BRANCHES.map((x) => ({ value: x.id, label: x.id }))} className="!border-white/30 !bg-navy-700 !text-white" />
+              </label>
+            ) : (
+              <span className="rounded-md border border-white/30 bg-navy-700 px-2.5 py-1 text-xs font-semibold" title="Fixed for this role">Dept: {branch}</span>
+            )
+          )}
 
           <div role="radiogroup" aria-label="Accreditation tier" className="flex overflow-hidden rounded-md border border-white/30 text-xs font-semibold">
             {(['I', 'II'] as Tier[]).map((t) => (
@@ -66,23 +74,19 @@ function TopBar() {
 
           <Select ariaLabel="Current academic year" value={cayStart} onChange={setCay} options={cayOptions} className="!border-white/30 !bg-navy-700 !text-white" />
 
-          <label className="flex items-center gap-1.5 text-xs text-sky-100">
-            View as
-            <Select
-              ariaLabel="Role (demo only)"
-              value={role}
-              onChange={(r) => { setRole(r); nav(ROLES.find((x) => x.id === r)!.landing); }}
-              options={ROLES.map((r) => ({ value: r.id, label: r.label.split(' (')[0] }))}
-              className="!border-white/30 !bg-navy-700 !text-white"
-            />
-          </label>
-
           <NavLink to="/guide" className="inline-flex items-center gap-1 rounded-md border border-white/30 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-navy-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky">
             <HelpCircle size={14} aria-hidden /> Demo guide
           </NavLink>
 
           <span className="rounded-full border border-amber-300 bg-amber-300 px-2.5 py-1 text-[11px] font-bold tracking-wide text-amber-950">
             SAMPLE DATA · CONCEPT PROTOTYPE
+          </span>
+
+          <span className="flex items-center gap-2 border-l border-white/25 pl-3 text-xs">
+            <span className="flex items-center gap-1 font-semibold"><UserCircle2 size={16} aria-hidden /> {who}</span>
+            <button type="button" onClick={() => { signOut(); nav('/signin'); }} className="inline-flex items-center gap-1 rounded-md border border-white/30 px-2 py-1 font-semibold hover:bg-navy-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky">
+              <LogOut size={13} aria-hidden /> Sign out
+            </button>
           </span>
         </div>
       </div>
@@ -108,6 +112,17 @@ function EligibilityStrip() {
       {chip(!fewBatches, fewBatches ? 'Fewer than two batches graduated: not eligible' : `${m.core.batchesGraduated} batches graduated (two needed)`)}
       {chip(!mismatch, mismatch ? 'Program title does not match approval letter: warning' : 'Program title matches approval letters')}
     </div>
+  );
+}
+
+function PendingLink() {
+  const { mine } = useTasks();
+  const c = countBy(mine);
+  return (
+    <NavLink to="/pending" className={({ isActive }) => cn('mb-1 flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky', isActive ? 'bg-navy text-white' : 'text-navy hover:bg-navy-50')}>
+      <ListChecks size={16} aria-hidden /> Pending actions
+      {c.overdue > 0 && <span className="ml-auto rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white" title={`${c.overdue} overdue`}>{c.overdue}</span>}
+    </NavLink>
   );
 }
 
@@ -152,6 +167,7 @@ function SideNav() {
           <Home size={16} aria-hidden /> My workspace
         </NavLink>
       )}
+      <PendingLink />
       {full ? (
         <>
           {group('Overview', ['M1', 'M2', 'M0'])}
@@ -188,8 +204,10 @@ export function Layout() {
   const role = useStore((st) => st.role);
   const notify = useStore((st) => st.notify);
   const { pathname } = useLocation();
-  const blocked = !canOpen(role, pathname);
+  const session = useStore((st) => st.session);
+  const blocked = !!session && !canOpen(role, pathname);
   useEffect(() => { if (blocked) notify("That area is not part of this role's workspace."); }, [blocked, notify]);
+  if (!session) return <Navigate to="/signin" replace />;
   if (blocked) return <Navigate to={roleById(role).landing} replace />;
   return (
     <div className="min-h-screen bg-slate-50">

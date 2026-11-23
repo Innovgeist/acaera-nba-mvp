@@ -45,5 +45,11 @@ Brand: Dark Navy `#1a425f` (`navy-*`), Sky Blue `#429ccd` (`sky-*`) in `tailwind
 ## Open assumptions awaiting user confirmation
 See "Assumptions" in `docs/REFERENCE.md` (success-rate base 118/116, 5.4 provision mark, band interpolation, Tier I scaling, CS302 added).
 
-## Roles drive the UI
-`ROLES` in `src/lib/modules.ts` defines per role: persona, landing page, `nav` (modules visible), `editable`, `home` (tailored `/home` page in `pages/RoleHome.tsx`), `seesPlanned`, `strip`. `canOpen()` is the route guard used by `Layout` in `Shell.tsx`. When adding a module, add it to the right roles' `nav`. Role UI pattern was modelled on gradeguru-lms (separate role-gated dashboards).
+## Sign-in, roles and branches
+- App opens on `/signin` (dummy; no password). `session` in the store; `Layout` redirects to `/signin` when null.
+- Roles (`ROLES` in `src/lib/modules.ts`): director, dean (same view and power; replaced Principal), hod, faculty (Professor), iqac, office, consultant. Per role: persona, landing, `nav`, `editable`, `home`, `seesPlanned`, `strip`, `switchBranch`. `canOpen()` is the route guard.
+- Four branches (CSE, IT, ECE, MECH) in `src/data/branches.ts`: CSE is the spec sample; others are deterministic variations. Store keeps the active branch in `data` and the rest in `stash`; `setBranch` swaps them. Use `useAllBranches()` for cross-branch views.
+- HoD and Professor are tied to one branch; Professor is tied to a person (e.g. F-014) via `course.faculty = 'Faculty F-014'`.
+- Pending work: `src/lib/tasks.ts` derives `Task[]` (files, course sheets, outcomes, gates) with deterministic due dates; `visibleTo()` applies role scope; `useTasks()` is the hook. `/pending` and `pages/RoleHome.tsx` render it. Notification system later: read this same list.
+- Planned modules: `MODULE_SUMMARY` in modules.ts + `pages/Planned.tsx` (weight from the register via `moduleWeight`).
+- When adding a module, add it to the right roles' `nav`.

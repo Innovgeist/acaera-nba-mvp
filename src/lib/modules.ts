@@ -92,17 +92,41 @@ export const moduleById =(id: ModuleId): ModuleMeta => MODULES.find((m) => m.id 
 export interface RoleMeta {
   id: RoleId;
   label: string;
+  /** Who the demo user is (no real names). */
+  persona: string;
   landing: string;
   cares: string;
   editable: ModuleId[];
+  /** Modules this role can open. Others are hidden from the nav and blocked by the route guard. */
+  nav: ModuleId[];
+  /** Has a tailored /home page. */
+  home: boolean;
+  /** Sees the unbuilt (P1/P2) modules in the nav. */
+  seesPlanned: boolean;
+  /** Show the eligibility strip under the top bar. */
+  strip: boolean;
 }
 
-/** Spec S0.1 / 3.2: role changes the landing page and which cards are editable. No authentication. */
+const ALL_BUILT: ModuleId[] = ['M0', 'M1', 'M2', 'M4', 'M6', 'M7', 'M11', 'M13'];
+
+/** Spec S0.1 / 3.2: role changes the landing page, the navigation and which cards are editable. No authentication. */
 export const ROLES: RoleMeta[] = [
-  { id: 'iqac', label: 'IQAC Coordinator', landing: '/', cares: 'Completeness, deadlines, one place for evidence', editable: ['M0', 'M1', 'M2', 'M4', 'M6', 'M7', 'M11', 'M13'] },
-  { id: 'principal', label: 'Principal', landing: '/', cares: 'Will we qualify, for how many years, what is blocking us', editable: ['M1'] },
-  { id: 'hod', label: 'Head of Department', landing: '/faculty', cares: "My program's numbers, my faculty's missing documents", editable: ['M4', 'M7', 'M11'] },
-  { id: 'faculty', label: 'Faculty', landing: '/attainment', cares: 'Entering course data once; seeing attainment for my courses', editable: ['M4'] },
-  { id: 'office', label: 'Office owner (Registrar / T&P / Library / Accounts)', landing: '/evidence', cares: 'Clear asks: which file, which year', editable: ['M6', 'M11'] },
-  { id: 'consultant', label: 'External consultant', landing: '/', cares: 'Mock scoring, comments', editable: [] },
+  { id: 'iqac', label: 'IQAC Coordinator', persona: 'IQAC Coordinator', landing: '/', cares: 'Completeness, deadlines, one place for evidence', editable: ALL_BUILT, nav: ALL_BUILT, home: false, seesPlanned: true, strip: true },
+  { id: 'principal', label: 'Principal', persona: 'Principal', landing: '/home', cares: 'Will we qualify, for how many years, what is blocking us', editable: ['M1'], nav: ['M1', 'M2', 'M13'], home: true, seesPlanned: false, strip: true },
+  { id: 'hod', label: 'Head of Department', persona: 'Head of Department, CSE', landing: '/home', cares: "My program's numbers, my faculty's missing documents", editable: ['M4', 'M7', 'M11'], nav: ['M4', 'M6', 'M7', 'M11'], home: true, seesPlanned: false, strip: true },
+  { id: 'faculty', label: 'Faculty', persona: 'Faculty F-014 (CSE)', landing: '/home', cares: 'Entering course data once; seeing attainment for my courses', editable: ['M4'], nav: ['M4'], home: true, seesPlanned: false, strip: false },
+  { id: 'office', label: 'Office owner (Registrar / T&P / Library / Accounts)', persona: 'Office owner (Registrar, T&P, Library, Accounts)', landing: '/home', cares: 'Clear asks: which file, which year', editable: ['M6', 'M11'], nav: ['M6', 'M11'], home: true, seesPlanned: false, strip: false },
+  { id: 'consultant', label: 'External consultant', persona: 'External consultant (read-only)', landing: '/', cares: 'Mock scoring, comments', editable: [], nav: ALL_BUILT, home: false, seesPlanned: true, strip: true },
 ];
+
+export const roleById = (id: RoleId): RoleMeta => ROLES.find((r) => r.id === id)!;
+
+/** Route guard: may this role open this path? /home and /guide are open to everyone. */
+export function canOpen(role: RoleId, pathname: string): boolean {
+  const r = roleById(role);
+  if (pathname === '/guide') return true;
+  if (pathname === '/home') return r.home;
+  if (pathname.startsWith('/planned/')) return r.seesPlanned;
+  const m = MODULES.find((x) => x.path === pathname);
+  return m ? r.nav.includes(m.id) : true;
+}

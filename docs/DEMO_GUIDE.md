@@ -72,3 +72,17 @@ NBA: National Board of Accreditation. SAR: Self-Assessment Report. DCS: Data Cap
 - Do not claim the success-rate base or the 5.4 visiting-faculty handling are final; they are open assumptions (see REFERENCE.md).
 - Edits reset on reload; do not refresh mid-demo.
 - Unbuilt modules show only a scope placeholder.
+
+## 10. Demo by role (View as, top bar)
+The menu, the home page and what can be edited all change with the role, like a live product. Pages outside a role redirect to its workspace with a short message.
+
+| Role | Lands on | Menu | Can edit |
+|---|---|---|---|
+| IQAC Coordinator | Dashboard | Everything, including planned modules | All built modules |
+| Principal | My workspace: score, "can we get 6 years?", top risks, blockers | Dashboard, Eligibility, Export | Dashboard what-if only |
+| Head of Department | My workspace: C4/C5/C6 marks, SFR, PhD share, documents waiting | Attainment, Student Performance, Faculty, Evidence Vault | Attainment, Faculty, Evidence |
+| Faculty (F-014) | My workspace: my course CS301, status, next step | Attainment only | Attainment |
+| Office owner | My workspace: the files my office must provide, with progress | Student Performance, Evidence Vault | Both |
+| External consultant | Dashboard | Everything | Read-only |
+
+Tip: pick the role that matches the person in the room, then follow their workspace. For the full story, start as IQAC Coordinator.

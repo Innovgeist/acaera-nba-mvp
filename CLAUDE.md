@@ -44,3 +44,6 @@ Brand: Dark Navy `#1a425f` (`navy-*`), Sky Blue `#429ccd` (`sky-*`) in `tailwind
 
 ## Open assumptions awaiting user confirmation
 See "Assumptions" in `docs/REFERENCE.md` (success-rate base 118/116, 5.4 provision mark, band interpolation, Tier I scaling, CS302 added).
+
+## Roles drive the UI
+`ROLES` in `src/lib/modules.ts` defines per role: persona, landing page, `nav` (modules visible), `editable`, `home` (tailored `/home` page in `pages/RoleHome.tsx`), `seesPlanned`, `strip`. `canOpen()` is the route guard used by `Layout` in `Shell.tsx`. When adding a module, add it to the right roles' `nav`. Role UI pattern was modelled on gradeguru-lms (separate role-gated dashboards).

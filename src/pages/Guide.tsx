@@ -1,7 +1,7 @@
 import { ArrowRight, CheckCircle2, CircleDashed, Lightbulb, MousePointerClick, PlayCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Callout, Card, Chip, RealityTag, SampleChip } from '../components/ui';
-import { MODULES, MODULE_HELP } from '../lib/modules';
+import { MODULES, MODULE_HELP, ROLES } from '../lib/modules';
 
 const STEPS: { title: string; path: string; action: string; why: string }[] = [
   { title: '1. Show the scoreboard', path: '/', action: 'Open Dashboard. Point at the score ring and the nine criterion tiles.', why: 'Where the college stands today, in one glance.' },
@@ -54,6 +54,22 @@ export default function Guide() {
             </li>
           ))}
         </ol>
+      </Card>
+
+      <Card title="Show it role by role">
+        <p className="mb-2 text-sm text-slate-700">Use <strong>View as</strong> in the top bar. The menu, the home page and what can be edited all change with the role, as in a live product.</p>
+        <ul className="space-y-2 text-sm">
+          {ROLES.map((r) => (
+            <li key={r.id} className="rounded-md border border-slate-200 p-2.5">
+              <p className="font-semibold text-navy">{r.persona}</p>
+              <p className="text-xs text-slate-600">Cares about: {r.cares}</p>
+              <p className="mt-0.5 text-xs text-slate-700">
+                Sees: {r.home ? 'My workspace, ' : ''}{r.nav.map((id) => MODULES.find((m) => m.id === id)!.nav).join(', ')}
+                {r.seesPlanned ? ' and the planned modules' : ''}. {r.editable.length === 0 ? 'Read-only.' : `Can edit: ${r.editable.join(', ')}.`}
+              </p>
+            </li>
+          ))}
+        </ul>
       </Card>
 
       <section aria-label="Built modules" className="space-y-3">

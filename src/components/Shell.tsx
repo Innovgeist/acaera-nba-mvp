@@ -1,7 +1,7 @@
-import { AlertTriangle, HelpCircle, BookOpenCheck, CalendarClock, ClipboardCheck, Download, FolderOpen, Gauge, GraduationCap, LayoutDashboard, Lock, Plug, Settings, ShieldCheck, Target, Users, Wrench, Eye, FlaskConical, Building2, Layers, Info } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { NavLink, Outlet, useNavigate, useSearchParams } from 'react-router-dom';
-import { MODULES, MODULE_HELP, ROLES, moduleById, type ModuleId, type ModuleMeta } from '../lib/modules';
+import { AlertTriangle, Home, HelpCircle, BookOpenCheck, CalendarClock, ClipboardCheck, Download, FolderOpen, Gauge, GraduationCap, LayoutDashboard, Lock, Plug, Settings, ShieldCheck, Target, Users, Wrench, Eye, FlaskConical, Building2, Layers, Info } from 'lucide-react';
+import { useEffect, type ReactNode } from 'react';
+import { Navigate, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { MODULES, MODULE_HELP, ROLES, canOpen, moduleById, roleById, type ModuleId, type ModuleMeta } from '../lib/modules';
 import { cayLabel, useCanEdit, useModel, useStore } from '../store';
 import { NO_WHAT_IF } from '../lib/model';
 import { Btn, Callout, Chip, RealityTag, SampleChip, Select, Tabs, cn } from './ui';
@@ -67,7 +67,7 @@ function TopBar() {
           <Select ariaLabel="Current academic year" value={cayStart} onChange={setCay} options={cayOptions} className="!border-white/30 !bg-navy-700 !text-white" />
 
           <label className="flex items-center gap-1.5 text-xs text-sky-100">
-            Role
+            View as
             <Select
               ariaLabel="Role (demo only)"
               value={role}
@@ -86,7 +86,7 @@ function TopBar() {
           </span>
         </div>
       </div>
-      <EligibilityStrip />
+      {roleById(role).strip && <EligibilityStrip />}
     </header>
   );
 }
@@ -112,12 +112,14 @@ function EligibilityStrip() {
 }
 
 function SideNav() {
+  const role = useStore((st) => st.role);
+  const r = roleById(role);
   const item = (m: ModuleMeta) => {
     const cls = ({ isActive }: { isActive: boolean }) =>
       cn('flex items-center gap-2 rounded-md px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-sky',
         isActive ? 'bg-navy text-white' : m.built ? 'text-slate-700 hover:bg-navy-50' : 'text-slate-500 hover:bg-slate-100');
     return (
-      <NavLink key={m.id} to={m.path} end={m.path === '/'} className={cls} title={MODULE_HELP[m.id]?.plain ?? `${m.name}: planned for a later build`}>
+      <NavLink key={m.id} to={m.path} end={m.path === '/'} className={cls} title={MODULE_HELP[m.id]?.plain ?? m.name + ': planned for a later build'}>
         {ICONS[m.id]}
         <span className="flex-1">{m.nav}</span>
         {!m.built && <span className="rounded border border-slate-300 px-1 text-[10px] font-bold text-slate-500" title="Not in this build">{m.priority}</span>}
@@ -126,28 +128,48 @@ function SideNav() {
     );
   };
   const by = (id: ModuleId) => moduleById(id);
-  const criteria: ModuleId[] = ['M3', 'M5', 'M4', 'M6', 'M7', 'M8', 'M9', 'M10'];
+  const show = (id: ModuleId) => (by(id).built ? r.nav.includes(id) : r.seesPlanned);
+  const group = (label: string, ids: ModuleId[]) => {
+    const vis = ids.filter(show);
+    if (vis.length === 0) return null;
+    return (
+      <div key={label}>
+        <p className="mb-1 mt-4 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
+        <div className="space-y-0.5">{vis.map((id) => item(by(id)))}</div>
+      </div>
+    );
+  };
+  const full = r.seesPlanned;
   return (
     <nav aria-label="Modules" className="w-60 shrink-0 border-r border-slate-200 bg-white p-3">
-      <NavLink to="/guide" className={({ isActive }) => cn('mb-3 flex items-center gap-2 rounded-md border border-sky/40 bg-sky-50 px-3 py-2 text-sm font-semibold text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-sky', isActive && 'ring-2 ring-sky')}>
-        <HelpCircle size={16} aria-hidden /> Start here: Demo guide
+      <div className="mb-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Viewing as</p>
+        <p className="text-sm font-semibold leading-snug text-navy">{r.persona}</p>
+        <p className="mt-0.5 text-[11px] leading-snug text-slate-600">{r.cares}</p>
+      </div>
+      {r.home && (
+        <NavLink to="/home" className={({ isActive }) => cn('mb-1 flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky', isActive ? 'bg-navy text-white' : 'text-navy hover:bg-navy-50')}>
+          <Home size={16} aria-hidden /> My workspace
+        </NavLink>
+      )}
+      {full ? (
+        <>
+          {group('Overview', ['M1', 'M2', 'M0'])}
+          {group('NBA criteria', ['M3', 'M5', 'M4', 'M6', 'M7', 'M8', 'M9', 'M10'])}
+          {group('Evidence and output', ['M11', 'M12', 'M13', 'M14', 'M15'])}
+        </>
+      ) : (
+        group('Your tools', r.nav)
+      )}
+      <NavLink to="/guide" className={({ isActive }) => cn('mt-4 flex items-center gap-2 rounded-md border border-sky/40 bg-sky-50 px-3 py-2 text-sm font-semibold text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-sky', isActive && 'ring-2 ring-sky')}>
+        <HelpCircle size={16} aria-hidden /> Demo guide
       </NavLink>
-      <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">Overview</p>
-      <div className="space-y-0.5">
-        {item(by('M1'))}
-        {item(by('M2'))}
-        {item(by('M0'))}
-      </div>
-      <p className="mb-1 mt-4 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">NBA criteria</p>
-      <div className="space-y-0.5">{criteria.map((id) => item(by(id)))}</div>
-      <p className="mb-1 mt-4 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">Evidence and output</p>
-      <div className="space-y-0.5">
-        {(['M11', 'M12', 'M13', 'M14', 'M15'] as ModuleId[]).map((id) => item(by(id)))}
-      </div>
-      <p className="mt-5 px-3 text-[11px] leading-snug text-slate-500">
-        <Layers size={12} className="mr-1 inline" aria-hidden />
-        P1 / P2 modules are the next build waves and are not in this build.
-      </p>
+      {full && (
+        <p className="mt-5 px-3 text-[11px] leading-snug text-slate-500">
+          <Layers size={12} className="mr-1 inline" aria-hidden />
+          P1 / P2 modules are the next build waves and are not in this build.
+        </p>
+      )}
     </nav>
   );
 }
@@ -163,6 +185,12 @@ function Toast() {
 }
 
 export function Layout() {
+  const role = useStore((st) => st.role);
+  const notify = useStore((st) => st.notify);
+  const { pathname } = useLocation();
+  const blocked = !canOpen(role, pathname);
+  useEffect(() => { if (blocked) notify("That area is not part of this role's workspace."); }, [blocked, notify]);
+  if (blocked) return <Navigate to={roleById(role).landing} replace />;
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />

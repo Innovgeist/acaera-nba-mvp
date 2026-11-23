@@ -7,6 +7,7 @@ import Evidence from './pages/Evidence';
 import Export from './pages/Export';
 import Faculty from './pages/Faculty';
 import Guide from './pages/Guide';
+import RoleHome from './pages/RoleHome';
 import Performance from './pages/Performance';
 import Planned from './pages/Planned';
 import Setup from './pages/Setup';
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="evidence" element={<Evidence />} />
           <Route path="export" element={<Export />} />
           <Route path="guide" element={<Guide />} />
+          <Route path="home" element={<RoleHome />} />
           <Route path="planned/:id" element={<Planned />} />
           <Route path="*" element={<Dashboard />} />
         </Route>

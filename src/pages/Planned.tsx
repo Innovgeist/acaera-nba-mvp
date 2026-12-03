@@ -1,6 +1,6 @@
 import { CalendarClock, ListChecks, Scale } from 'lucide-react';
 import { useParams } from 'react-router-dom';
-import { Callout, Card, Chip, ProgressBar, RealityTag, SampleChip, cn, fmt1, td, tdNum, th } from '../components/ui';
+import { Callout, Card, Chip, PageHeader, ProgressBar, RealityTag, SampleChip, cn, fmt1, td, tdNum, th } from '../components/ui';
 import type { Model } from '../lib/model';
 import { MODULES, MODULE_SUMMARY, type ModuleId, type ModuleMeta } from '../lib/modules';
 import { useModel } from '../store';
@@ -27,12 +27,11 @@ export default function Planned() {
   const shown = meta.id === 'M5' ? rows.filter((r) => r.row.c === 2 || /^3\.[1-6]$/.test(r.clause)) : rows;
   return (
     <div className="mx-auto max-w-[1000px] space-y-4">
-      <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-        <p className="text-xs font-bold text-sky-700">{meta.id} · Priority {meta.priority}</p>
-        <h1 className="text-xl font-bold text-navy">{meta.name}</h1>
-        <p className="mt-1 text-xs text-slate-600">NBA scope: {meta.scope}</p>
-        <div className="mt-2 flex flex-wrap gap-2"><RealityTag tag={meta.reality} /><SampleChip /><Chip tone="amber">Planned: {sum?.phase ?? meta.priority}</Chip></div>
-      </div>
+      <PageHeader
+        title={<span title={`${meta.id}, priority ${meta.priority}`}>{meta.name}</span>}
+        description={`NBA scope: ${meta.scope}`}
+        tags={<><RealityTag tag={meta.reality} /><SampleChip /><Chip tone="amber">Planned: {sum?.phase ?? meta.priority}</Chip></>}
+      />
 
       <Callout tone="info" title="Not part of this build">This module is planned for a later phase. It is shown here so you can see where it fits and what it is worth. Its marks already count on the dashboard.</Callout>
 

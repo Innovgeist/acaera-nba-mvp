@@ -191,7 +191,7 @@ function ExportPublish() {
         <Card title="Publish checklist">
           <ul className="space-y-2 text-sm">
             {steps.map((s, i) => (
-              <li key={s}><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#1a425f]" checked={checked[i]} onChange={(e) => setChecked((p) => p.map((v, j) => (j === i ? e.target.checked : v)))} />{s}</label></li>
+              <li key={s}><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#2b5280]" checked={checked[i]} onChange={(e) => setChecked((p) => p.map((v, j) => (j === i ? e.target.checked : v)))} />{s}</label></li>
             ))}
           </ul>
           <Callout tone="warn" className="mt-3">Acaera does not submit to e-NBA; the college keys or uploads data in the portal. No import interface is assumed.</Callout>

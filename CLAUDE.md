@@ -7,13 +7,13 @@ Source inputs (one level up, `C:\Users\sales\Desktop\Gradeguru\`): `Acaera_NBA_W
 
 ## Commands
 - `npm install` then `npm run dev` (Vite; port 5173, or 5174 if taken)
-- `npm test` (vitest, 14 formula tests - must stay green)
+- `npm test` (vitest: formula tests, branch tests, and a smoke test that renders every page for every role; must stay green)
 - `npx tsc --noEmit` (strict TS - must stay clean)
 - `npm run build`
 
 ## Stack
 React 18, Vite 5, TypeScript strict, Tailwind v3, Recharts, Zustand + immer, react-router HashRouter, lucide-react, vitest.
-Brand: Dark Navy `#1a425f` (`navy-*`), Sky Blue `#429ccd` (`sky-*`) in `tailwind.config.js`.
+Brand (taken from https://www.acaera.in/, Inter font; logo at public/acaera-icon.png): Dark Navy `#2b5280` (`navy-*`), Sky Blue `#5186c6` (`sky-*`) in `tailwind.config.js`.
 
 ## Hard rules (from the user)
 1. **All NBA formulas live only in `src/lib/nba.ts`** as pure functions. `model.ts` composes them; pages/components never re-implement a formula.
@@ -53,3 +53,11 @@ See "Assumptions" in `docs/REFERENCE.md` (success-rate base 118/116, 5.4 provisi
 - Pending work: `src/lib/tasks.ts` derives `Task[]` (files, course sheets, outcomes, gates) with deterministic due dates; `visibleTo()` applies role scope; `useTasks()` is the hook. `/pending` and `pages/RoleHome.tsx` render it. Notification system later: read this same list.
 - Planned modules: `MODULE_SUMMARY` in modules.ts + `pages/Planned.tsx` (weight from the register via `moduleWeight`).
 - When adding a module, add it to the right roles' `nav`.
+
+## UI conventions (shared kit in `src/components/ui.tsx`)
+- One page header: `PageHeader` (title, one plain line, tags on the right). Do not hand-roll page header cards. `ModulePage` already uses it.
+- One loader: `Spinner`, `PageLoader`, and `<Btn loading>`. One empty state: `EmptyState`. Table headers use `th` (sentence case, no all-caps).
+- Page-to-page navigation shows `PageLoader` for 1 second (`NAV_DELAY_MS` in `src/lib/config.ts`, applied in `Layout`). Sign-in uses the same delay. Tab switches inside a page are never delayed. URL options go before the `#`: `?fast` (no delay), `?delay=2500` (custom).
+- Header is light (white, like acaera.in). The side menu lists built modules; planned ones sit under "Coming later".
+- `src/smoke.test.tsx` renders every route for every role and all branches. Add new routes to its `PATHS` list.
+

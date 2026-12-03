@@ -144,7 +144,7 @@ function Detail() {
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-xs font-semibold text-slate-600">Years covered by this item:</span>
               {[1, 2, 3].map((k) => (
-                <label key={k} className="flex items-center gap-1"><input type="checkbox" className="h-4 w-4 accent-[#1a425f]" checked={years[k - 1]} onChange={(e) => setYears((y) => y.map((v, i) => (i === k - 1 ? e.target.checked : v)) as [boolean, boolean, boolean])} />{offsetName(k)}</label>
+                <label key={k} className="flex items-center gap-1"><input type="checkbox" className="h-4 w-4 accent-[#2b5280]" checked={years[k - 1]} onChange={(e) => setYears((y) => y.map((v, i) => (i === k - 1 ? e.target.checked : v)) as [boolean, boolean, boolean])} />{offsetName(k)}</label>
               ))}
             </div>
             <div className="flex flex-wrap gap-2">

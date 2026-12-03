@@ -1,7 +1,7 @@
 import { BellRing, ExternalLink, ListChecks } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Btn, Card, Chip, RealityTag, SampleChip, Select, Tabs, cn, td, th } from '../components/ui';
+import { Btn, Card, Chip, EmptyState, PageHeader, RealityTag, SampleChip, Select, Tabs, cn, td, th } from '../components/ui';
 import { BRANCHES } from '../data/branches';
 import { roleById } from '../lib/modules';
 import { countBy, dueLabel, useTasks, type Task, type TaskStatus } from '../lib/tasks';
@@ -66,14 +66,12 @@ export default function Pending() {
 
   return (
     <div className="mx-auto max-w-[1240px] space-y-4">
-      <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-        <p className="flex items-center gap-1.5 text-xs font-bold text-sky-700"><ListChecks size={14} aria-hidden /> PENDING ACTIONS</p>
-        <h1 className="text-xl font-bold text-navy">{heading}</h1>
-        <p className="mt-1 max-w-3xl text-sm text-slate-700">
-          Every item shows who it is waiting on and when it was due. {r.switchBranch ? 'Use Notify to nudge the person. ' : ''}Real reminders will be sent by the notification system in a later phase.
-        </p>
-        <div className="mt-2 flex gap-2"><RealityTag tag="CONCEPT" /><SampleChip /></div>
-      </div>
+      <PageHeader
+        icon={<ListChecks size={18} className="text-sky-700" aria-hidden />}
+        title={heading}
+        description={`Every item shows who it is waiting on and when it was due. ${r.switchBranch ? 'Use Notify to nudge the person. ' : ''}Real reminders will be sent by the notification system in a later phase.`}
+        tags={<><RealityTag tag="CONCEPT" /><SampleChip /></>}
+      />
 
       {role === 'faculty' && (
         <Tabs
@@ -108,7 +106,7 @@ export default function Pending() {
         </span>
       </div>
 
-      {ordered.length === 0 && <Card><p className="text-sm text-slate-600">Nothing pending here. All caught up.</p></Card>}
+      {ordered.length === 0 && <EmptyState title="Nothing pending here" hint="Everything in this view is up to date." />}
       {ordered.map(([name, items]) => {
         const c = countBy(items);
         return (

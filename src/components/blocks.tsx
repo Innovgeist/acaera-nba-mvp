@@ -136,7 +136,7 @@ export function ScoreRing({ value, max = 1000 }: { value: number; max?: number }
   return (
     <svg viewBox="0 0 140 140" width="150" height="150" role="img" aria-label={`Self-assessed total ${round(value, 1)} of ${max}`}>
       <circle cx="70" cy="70" r={r} fill="none" stroke="#d8e3ec" strokeWidth="14" />
-      <circle cx="70" cy="70" r={r} fill="none" stroke="#429ccd" strokeWidth="14" strokeLinecap="round" strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 70 70)" />
+      <circle cx="70" cy="70" r={r} fill="none" stroke="#5186c6" strokeWidth="14" strokeLinecap="round" strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 70 70)" />
       <text x="70" y="68" textAnchor="middle" className="fill-navy" fontSize="26" fontWeight="700">{round(value, 1)}</text>
       <text x="70" y="86" textAnchor="middle" className="fill-slate-600" fontSize="11">of {max.toLocaleString('en-IN')}</text>
     </svg>

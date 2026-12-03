@@ -9,9 +9,61 @@ import type { Reality } from '../types';
 export const cn = clsx;
 
 /* table styles shared by all registers */
-export const th = 'px-2 py-2 text-left text-xs font-semibold uppercase tracking-wide text-navy bg-navy-50 whitespace-nowrap';
+export const th = 'px-2 py-2 text-left text-xs font-semibold text-navy bg-navy-50 whitespace-nowrap';
 export const td = 'px-2 py-1.5 text-sm text-slate-800 border-t border-slate-100';
 export const tdNum = cn(td, 'text-right tabular-nums');
+
+/** The one spinner used everywhere. Spins only when the user has not asked for reduced motion. */
+export function Spinner({ size = 16, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden className={cn('motion-safe:animate-spin', className)}>
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Full-page loading state: spinner, what is loading, and a quiet skeleton of the page. */
+export function PageLoader({ label }: { label: string }) {
+  return (
+    <div role="status" aria-live="polite" className="mx-auto max-w-[1100px] space-y-4">
+      <p className="flex items-center gap-2 text-sm font-medium text-navy"><Spinner size={18} className="text-sky" /> Loading {label}…</p>
+      <div className="space-y-3 motion-safe:animate-pulse" aria-hidden>
+        <div className="h-20 rounded-lg bg-slate-200/70" />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="h-32 rounded-lg bg-slate-200/70" /><div className="h-32 rounded-lg bg-slate-200/70" /><div className="h-32 rounded-lg bg-slate-200/70" />
+        </div>
+        <div className="h-48 rounded-lg bg-slate-200/70" />
+      </div>
+    </div>
+  );
+}
+
+/** The one page header: title, one plain line, optional tags on the right. */
+export function PageHeader({ title, description, tags, icon, children }: { title: ReactNode; description?: ReactNode; tags?: ReactNode; icon?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2 text-xl font-bold text-navy">{icon}{title}</h1>
+          {description && <p className="mt-0.5 max-w-2xl text-sm text-slate-600">{description}</p>}
+        </div>
+        {tags && <div className="flex flex-wrap items-center gap-2">{tags}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** The one empty state: say what is empty and, if there is one, what to do next. */
+export function EmptyState({ title, hint }: { title: string; hint?: string }) {
+  return (
+    <div className="rounded-md border border-dashed border-slate-300 bg-white px-4 py-6 text-center">
+      <p className="text-sm font-semibold text-slate-800">{title}</p>
+      {hint && <p className="mt-0.5 text-xs text-slate-600">{hint}</p>}
+    </div>
+  );
+}
 
 export function Card({ title, right, children, className, pad = true }: { title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) {
   return (
@@ -93,7 +145,7 @@ export function Chip({ children, tone = 'slate', className, title }: { children:
   return <span title={title} className={cn('inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium', tones[tone], className)}>{children}</span>;
 }
 
-export function Btn({ variant = 'primary', size = 'md', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'outline' | 'danger'; size?: 'sm' | 'md' }) {
+export function Btn({ variant = 'primary', size = 'md', className, loading, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'outline' | 'danger'; size?: 'sm' | 'md'; loading?: boolean }) {
   const v = {
     primary: 'bg-navy text-white hover:bg-navy-700 disabled:bg-slate-300',
     outline: 'border border-navy text-navy hover:bg-navy-50 disabled:border-slate-300 disabled:text-slate-400',
@@ -104,8 +156,13 @@ export function Btn({ variant = 'primary', size = 'md', className, ...p }: Butto
     <button
       type="button"
       {...p}
-      className={cn('inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky disabled:cursor-not-allowed', size === 'sm' ? 'px-2 py-1 text-xs' : 'px-3 py-1.5 text-sm', v, className)}
-    />
+      disabled={p.disabled || loading}
+      aria-busy={loading || undefined}
+      className={cn('inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky disabled:cursor-not-allowed', size === 'sm' ? 'px-2 py-1 text-xs' : 'px-3 py-1.5 text-sm', loading && variant === 'primary' && 'disabled:!bg-navy disabled:opacity-80', v, className)}
+    >
+      {loading && <Spinner size={size === 'sm' ? 12 : 15} />}
+      {children}
+    </button>
   );
 }
 

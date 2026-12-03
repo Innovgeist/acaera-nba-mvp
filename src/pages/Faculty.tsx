@@ -89,12 +89,12 @@ function Roster() {
                     <td className={td}>{canEditRow ? <Select ariaLabel={`Degree ${f.id}`} value={a.deg} onChange={(v) => patch(f.id, (x) => { x.attrs[0] = { ...x.attrs[0], deg: v }; })} options={DEGREES.map((v) => ({ value: v, label: v }))} /> : a.deg}</td>
                     <td className={td}>{canEditRow ? <Select ariaLabel={`Designation ${f.id}`} value={a.desig} onChange={(v) => patch(f.id, (x) => { x.attrs[0] = { ...x.attrs[0], desig: v }; })} options={DESIGS.map((v) => ({ value: v, label: v }))} /> : a.desig}</td>
                     <td className={td}>{canEditRow ? <Select ariaLabel={`Nature ${f.id}`} value={f.nature} onChange={(v) => patch(f.id, (x) => { x.nature = v; })} options={[{ value: 'Regular' as const, label: 'Regular' }, { value: 'Contract' as const, label: 'Contract' }]} /> : f.nature}</td>
-                    <td className={td}><input type="checkbox" aria-label={`Full-time ${f.id}`} disabled={!canEditRow} checked={f.fullTime} onChange={(e) => patch(f.id, (x) => { x.fullTime = e.target.checked; })} className="h-4 w-4 accent-[#1a425f]" /></td>
+                    <td className={td}><input type="checkbox" aria-label={`Full-time ${f.id}`} disabled={!canEditRow} checked={f.fullTime} onChange={(e) => patch(f.id, (x) => { x.fullTime = e.target.checked; })} className="h-4 w-4 accent-[#2b5280]" /></td>
                     <td className={cn(td, 'whitespace-nowrap')}>{yearLabel(cayStart, f.joinK)}</td>
                     <td className={tdNum}>{f.joinK}</td>
-                    <td className={td}><input type="checkbox" aria-label={`Counts for SFR ${f.id}`} disabled={!canEditRow} checked={f.counts} onChange={(e) => patch(f.id, (x) => { x.counts = e.target.checked; })} className="h-4 w-4 accent-[#1a425f]" /></td>
+                    <td className={td}><input type="checkbox" aria-label={`Counts for SFR ${f.id}`} disabled={!canEditRow} checked={f.counts} onChange={(e) => patch(f.id, (x) => { x.counts = e.target.checked; })} className="h-4 w-4 accent-[#2b5280]" /></td>
                     <td className={cn(td, 'max-w-[170px] text-xs text-slate-600')}>{f.countReason}</td>
-                    <td className={td}><input type="checkbox" aria-label={`First-year only ${f.id}`} disabled={!canEditRow} checked={f.firstYearOnly} onChange={(e) => patch(f.id, (x) => { x.firstYearOnly = e.target.checked; })} className="h-4 w-4 accent-[#1a425f]" /></td>
+                    <td className={td}><input type="checkbox" aria-label={`First-year only ${f.id}`} disabled={!canEditRow} checked={f.firstYearOnly} onChange={(e) => patch(f.id, (x) => { x.firstYearOnly = e.target.checked; })} className="h-4 w-4 accent-[#2b5280]" /></td>
                     <td className={cn(td, 'font-mono text-xs text-slate-500')} title="PAN is never displayed">{PAN_MASK}</td>
                     <td className={td}>{canEditRow && <Btn size="sm" variant="danger" onClick={() => mutate((d) => { d.roster = d.roster.filter((x) => x.id !== f.id); })}>Remove</Btn>}</td>
                   </tr>
@@ -202,7 +202,7 @@ function Visiting() {
         clause={clause('5.4/5.4')} title="Visiting / adjunct faculty / Professor of Practice" max={r.max} marks={r.marks} baseline={B('5.4/5.4')}
         result={<>{c.vis.qualifying} qualifying year(s) × 3 + provision {c.vis.provisionMarks} = <strong>{fmt(r.marks, 0)}</strong></>}
         formula="1 mark for provision + 3 marks for each year with at least 50 cumulative hours (maximum 9). Professor of Practice cap: 20% of required faculty, 5% reserved for women."
-        note={<label className="flex items-center gap-2 text-sm text-slate-800"><input type="checkbox" className="h-4 w-4 accent-[#1a425f]" checked={data.visitingProvision} onChange={(e) => mutate((d) => { d.visitingProvision = e.target.checked; })} /> Provision for visiting / adjunct faculty exists in institute policy (1 mark). Sample: policy document pending, so not claimed.</label>}
+        note={<label className="flex items-center gap-2 text-sm text-slate-800"><input type="checkbox" className="h-4 w-4 accent-[#2b5280]" checked={data.visitingProvision} onChange={(e) => mutate((d) => { d.visitingProvision = e.target.checked; })} /> Provision for visiting / adjunct faculty exists in institute policy (1 mark). Sample: policy document pending, so not claimed.</label>}
       >
         <table className="w-full min-w-[760px]">
           <thead><tr><th className={th}>ID</th><th className={th}>Type</th><th className={th}>Designation</th><th className={th}>Organisation</th><th className={th}>Courses</th>{[0, 1, 2].map((k) => <th key={k} className={cn(th, 'text-right')}>Hours {yearHeader(cayStart, k)}</th>)}<th className={th} /></tr></thead>

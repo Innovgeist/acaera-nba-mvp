@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ScoreRing } from '../components/blocks';
 import { STATUS_LABEL, STATUS_TONE } from '../components/Drawer';
-import { Btn, Card, Chip, GradeChip, ProgressBar, RealityTag, SampleChip, Tabs, fmt1 } from '../components/ui';
+import { Btn, Card, Chip, EmptyState, GradeChip, PageHeader, ProgressBar, RealityTag, SampleChip, Tabs, fmt1 } from '../components/ui';
 import { BRANCHES } from '../data/branches';
 import { courseResults, deriveModel } from '../lib/model';
 import { roleById } from '../lib/modules';
@@ -43,41 +43,61 @@ function CollegeHome() {
   const top = all.filter((t) => t.status === 'overdue').slice(0, 8);
   const college = countBy(all);
 
+  const attention = rows.find((r) => r.id === lowest)!;
+
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card title="Pending across the college"><p className="text-3xl font-bold text-navy">{college.total}</p><p className="text-xs text-slate-600">{college.overdue} overdue · {college.dueSoon} due in 7 days</p></Card>
-        <Card title="Branches"><p className="text-3xl font-bold text-navy">{BRANCHES.length}</p><p className="text-xs text-slate-600">Choose one to see its full dashboard</p></Card>
-        <Card title="Viewing branch"><p className="text-3xl font-bold text-navy">{current}</p><p className="text-xs text-slate-600">Change it any time from the top bar</p></Card>
-      </div>
+      <p className="max-w-3xl text-lg leading-relaxed text-navy">
+        {college.overdue} of {college.total} pending items across {BRANCHES.length} branches are overdue.
+        {' '}{attention.id} has the most to catch up on: {attention.blockers} award {attention.blockers === 1 ? 'gate is' : 'gates are'} blocking and {attention.c.overdue} items are late.
+      </p>
 
-      <section aria-label="Branches at a glance">
-        <h2 className="mb-2 text-sm font-semibold text-navy">Branches at a glance <span className="font-normal text-slate-500">(Tier {tier}, self-assessed)</span></h2>
-        <div className="grid gap-3 md:grid-cols-2">
+      <section aria-label="Branches at a glance" className="rounded-lg border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-4 py-3">
+          <h2 className="text-lg font-semibold text-navy">Readiness by branch</h2>
+          <p className="text-xs text-slate-600">Tier {tier}, self-assessed marks out of 1,000. Each square is one gate for the 6-year award.</p>
+        </div>
+        <ul className="divide-y divide-slate-200">
           {rows.map((r) => {
             const b = BRANCHES.find((x) => x.id === r.id)!;
+            const gates = r.m.award.six;
             return (
-              <Card key={r.id} title={<span className="flex items-center gap-2">{r.id} · {b.name}{r.id === lowest && <Chip tone="amber">Needs most attention</Chip>}</span>}>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-3xl font-bold text-navy">{fmt1(r.m.total)} <span className="text-sm font-medium text-slate-500">/ 1000</span></p>
-                    <p className="text-xs text-slate-600">{r.m.criteria.filter((c) => c.grade === 'Y').length} of 9 criteria at Y</p>
+              <li key={r.id} className="grid gap-x-6 gap-y-3 px-4 py-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_auto] lg:items-center">
+                <div>
+                  <h3 className="text-xl font-semibold leading-tight text-navy">{b.name}</h3>
+                  <p className="mt-0.5 text-xs text-slate-600">{r.id} · {r.m.criteria.filter((c) => c.grade === 'Y').length} of 9 criteria at grade Y{r.id === lowest ? ' · needs most attention' : ''}</p>
+                </div>
+
+                <div>
+                  <div className="flex items-baseline justify-between">
+                    <p className="tnum text-2xl font-bold text-navy">{fmt1(r.m.total)}<span className="ml-1 text-sm font-medium text-slate-500">/ 1000</span></p>
+                    <p className="flex items-center gap-1.5 text-xs text-slate-700" title="Award gates passed">
+                      <span className="flex gap-1" role="img" aria-label={`${gates.length - r.blockers} of ${gates.length} gates passed`}>
+                        {gates.map((g, i) => <span key={i} className={`h-3 w-3 rounded-sm ${g.pass ? 'bg-navy' : 'border-2 border-brick bg-white'}`} />)}
+                      </span>
+                      {gates.length - r.blockers} of {gates.length} gates
+                    </p>
                   </div>
-                  <div className="space-y-1 text-right text-xs">
-                    <p><Chip tone={r.blockers === 0 ? 'green' : 'red'}>6-year award: {r.blockers === 0 ? 'open' : `${r.blockers} blocking`}</Chip></p>
-                    <p><Chip tone={r.c.overdue > 0 ? 'red' : 'green'}>{r.c.overdue} overdue</Chip> <Chip tone={r.c.dueSoon > 0 ? 'amber' : 'slate'}>{r.c.dueSoon} due soon</Chip></p>
+                  <div className="relative mt-1.5 h-3 rounded-sm bg-chalk" role="img" aria-label={`${r.id} score ${fmt1(r.m.total)} out of 1000`}>
+                    <div className="ruler-fill absolute inset-y-0 left-0 rounded-sm bg-sky" style={{ width: `${r.m.total / 10}%` }} />
+                    {[25, 50, 75].map((p) => <span key={p} className="absolute inset-y-0 w-px bg-white/80" style={{ left: `${p}%` }} />)}
+                  </div>
+                  <div className="tnum mt-0.5 flex justify-between text-[10px] text-slate-500"><span>0</span><span>250</span><span>500</span><span>750</span><span>1000</span></div>
+                  {r.worst && <p className="mt-1.5 text-xs text-slate-700">Longest wait: {r.worst.title}, with {r.worst.holder} ({r.worst.days < 0 ? `${-r.worst.days} days late` : 'on time'})</p>}
+                </div>
+
+                <div className="flex flex-col gap-2 lg:items-end">
+                  <p className="flex gap-1.5"><Chip tone={r.c.overdue > 0 ? 'red' : 'green'}>{r.c.overdue} overdue</Chip><Chip tone={r.c.dueSoon > 0 ? 'amber' : 'slate'}>{r.c.dueSoon} due soon</Chip></p>
+                  <div className="flex flex-wrap gap-2">
+                    <Btn size="sm" onClick={() => { setBranch(r.id); nav('/'); }}>Open {r.id} dashboard</Btn>
+                    <Btn size="sm" variant="outline" onClick={() => { setBranch(r.id); nav('/pending'); }}>Pending</Btn>
                   </div>
                 </div>
-                <div className="mt-2"><ProgressBar pct={r.m.total / 10} label={`${r.id} score`} /></div>
-                {r.worst && <p className="mt-2 text-xs text-slate-700">Longest wait: <strong>{r.worst.title}</strong> with {r.worst.holder} ({r.worst.days < 0 ? `${-r.worst.days} days late` : 'on time'})</p>}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Btn size="sm" onClick={() => { setBranch(r.id); nav('/'); }}>Explore {r.id} dashboard <ArrowRight size={12} aria-hidden /></Btn>
-                  <Btn size="sm" variant="outline" onClick={() => { setBranch(r.id); nav('/pending'); }}>See what is pending</Btn>
-                </div>
-              </Card>
+              </li>
             );
           })}
-        </div>
+        </ul>
+        <p className="border-t border-slate-200 px-4 py-2 text-xs text-slate-600">Viewing branch: {current}. Change it any time from the top bar.</p>
       </section>
 
       <Card title={`Most overdue across the college (${top.length} shown)`} right={<Go to="/pending">All pending actions</Go>}>
@@ -170,7 +190,7 @@ function FacultyHome() {
               {r.completeness.complete && <Chip tone={below === 0 ? 'green' : 'amber'}>{below === 0 ? 'All COs met' : `${below} CO below target`}</Chip>}
             </div>
             <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Pending in this course ({items.length})</p>
-            {items.length === 0 ? <p className="text-sm text-slate-600">Nothing pending. This course is up to date.</p> : (
+            {items.length === 0 ? <EmptyState title="Nothing pending" hint="This course is up to date." /> : (
               <ul className="divide-y divide-slate-100 text-sm">
                 {items.map((t) => (
                   <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -225,12 +245,12 @@ export default function RoleHome() {
   const title = role === 'faculty' ? `Welcome, Professor ${person}` : role === 'hod' ? `Welcome, Head of Department, ${branch}` : `Welcome, ${r.label.split(' (')[0]}`;
   return (
     <div className="mx-auto max-w-[1100px] space-y-4">
-      <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-        <p className="flex items-center gap-1.5 text-xs font-bold text-sky-700"><ClipboardList size={13} aria-hidden /> MY WORKSPACE</p>
-        <h1 className="text-xl font-bold text-navy">{title}</h1>
-        <p className="mt-0.5 text-sm text-slate-700">What matters to you: {r.cares}.</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2"><RealityTag tag="CONCEPT" /><SampleChip /><span className="flex items-center gap-1 text-xs text-slate-600"><CheckCircle2 size={12} aria-hidden /> {r.scope}</span></div>
-      </div>
+      <PageHeader
+        icon={<ClipboardList size={18} className="text-sky-700" aria-hidden />}
+        title={title}
+        description={<>What matters to you: {r.cares}. <span className="inline-flex items-center gap-1 text-xs text-slate-500"><CheckCircle2 size={12} aria-hidden /> {r.scope}</span></>}
+        tags={<><RealityTag tag="CONCEPT" /><SampleChip /></>}
+      />
       {body}
     </div>
   );

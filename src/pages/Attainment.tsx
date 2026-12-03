@@ -194,9 +194,9 @@ function PoTables() {
               <XAxis dataKey="name" tick={{ fontSize: 12 }} />
               <YAxis domain={[0, 3]} tick={{ fontSize: 12 }} />
               <RTooltip />
-              <ReferenceLine y={a.target} stroke="#1a425f" strokeDasharray="5 4" label={{ value: `Target ${a.target}`, fontSize: 11, fill: '#1a425f', position: 'insideTopRight' }} />
+              <ReferenceLine y={a.target} stroke="#2b5280" strokeDasharray="5 4" label={{ value: `Target ${a.target}`, fontSize: 11, fill: '#2b5280', position: 'insideTopRight' }} />
               <Bar dataKey="overall" isAnimationActive={false}>
-                {chart.map((c) => <Cell key={c.name} fill={c.met ? '#1a425f' : '#f59e0b'} />)}
+                {chart.map((c) => <Cell key={c.name} fill={c.met ? '#2b5280' : '#f59e0b'} />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -283,7 +283,7 @@ function Gaps() {
                     <div className="mt-2 space-y-1.5">
                       <Chip tone="sky">AI-suggested · faculty-approved</Chip>
                       <textarea aria-label={`Draft action for ${g.title}`} rows={2} value={drafts[g.key]} onChange={(e) => setDrafts((d) => ({ ...d, [g.key]: e.target.value }))} className="w-full rounded border border-slate-300 p-2 text-sm focus:border-sky focus:outline-none focus:ring-1 focus:ring-sky" />
-                      <label className="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" className="h-4 w-4 accent-[#1a425f]" checked={!!approved[g.key]} onChange={(e) => setApproved((d) => ({ ...d, [g.key]: e.target.checked }))} /> Faculty member has edited and approved this text. Prototype wording is a template, not a live AI call.</label>
+                      <label className="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" className="h-4 w-4 accent-[#2b5280]" checked={!!approved[g.key]} onChange={(e) => setApproved((d) => ({ ...d, [g.key]: e.target.checked }))} /> Faculty member has edited and approved this text. Prototype wording is a template, not a live AI call.</label>
                     </div>
                   )}
                 </li>

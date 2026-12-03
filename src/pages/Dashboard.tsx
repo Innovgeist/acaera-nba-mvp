@@ -13,7 +13,7 @@ import { cayLabel, useModel, useStore } from '../store';
 import type { FileStatus } from '../types';
 
 const STATUS_COLOR: Record<FileStatus, string> = {
-  not_started: '#94a3b8', in_progress: '#f59e0b', uploaded: '#429ccd', reviewed: '#1a425f', stale: '#dc2626',
+  not_started: '#94a3b8', in_progress: '#f59e0b', uploaded: '#5186c6', reviewed: '#2b5280', stale: '#dc2626',
 };
 
 /** Dismissible first-look help: three plain-language things to try. */
@@ -76,7 +76,14 @@ function Home() {
       </div>
 
       <section aria-label="Criterion tiles">
-        <h2 className="mb-2 text-sm font-semibold text-navy">Nine criteria <span className="font-normal text-slate-500">(click a tile for sub-criteria)</span></h2>
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold text-navy">Nine criteria <span className="font-normal text-slate-500">(click a tile for sub-criteria)</span></h2>
+          <p className="flex flex-wrap gap-3 text-[11px] text-slate-600">
+            <span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-navy" />Calculated from data</span>
+            <span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-sky" />Self-assessed</span>
+            <span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-slate-300" />Still missing</span>
+          </p>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {m.criteria.map((c) => {
             const prog = c.id === 9 ? c.rows.find((r) => r.row.ref2 === '9.8') : undefined;
@@ -94,12 +101,10 @@ function Home() {
                 <p className="mt-2 text-2xl font-bold text-navy">{fmt1(c.marks)} <span className="text-sm font-medium text-slate-500">/ {c.max}</span>
                   <span className="ml-2 text-sm font-semibold text-slate-600">{fmt1(c.pct)}%</span></p>
                 <div className="mt-2"><StackBar computed={c.computedMarks} self={c.selfMarks} missing={c.missing} max={c.max} /></div>
-                <p className="mt-1.5 flex gap-3 text-[11px] text-slate-600">
-                  <span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-navy" />computed {fmt1(c.computedMarks)}</span>
-                  <span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-sky" />self-assessed {fmt1(c.selfMarks)}</span>
-                  <span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-slate-300" />missing {fmt1(c.missing)}</span>
+                <p className="mt-1.5 text-[11px] text-slate-600">
+                  {c.missing > 0 ? `${fmt1(c.missing)} marks still missing` : 'No marks missing'}
                 </p>
-                {prog && <p className="mt-1 text-[11px] text-slate-600">Institute part (Chairperson) {fmt1(c.marks - prog.marks)} / {c.max - prog.max} · program budget 9.8: {fmt1(prog.marks)} / {prog.max}</p>}
+                {prog &&<p className="mt-1 text-[11px] text-slate-600">Institute part (Chairperson) {fmt1(c.marks - prog.marks)} / {c.max - prog.max} · program budget 9.8: {fmt1(prog.marks)} / {prog.max}</p>}
               </button>
             );
           })}
@@ -259,7 +264,7 @@ function WhatIf() {
         <span>{label}</span>
         <NumInput ariaLabel={label} value={w[key]} min={min} max={max} onChange={(n) => setWhatIf({ [key]: n })} className="!w-16" />
       </label>
-      <input type="range" aria-label={`${label} slider`} min={min} max={max} value={w[key]} onChange={(e) => setWhatIf({ [key]: Number(e.target.value) })} className="mt-1 w-full accent-[#429ccd]" />
+      <input type="range" aria-label={`${label} slider`} min={min} max={max} value={w[key]} onChange={(e) => setWhatIf({ [key]: Number(e.target.value) })} className="mt-1 w-full accent-[#5186c6]" />
       <p className="text-xs text-slate-500">{hint}</p>
     </div>
   );

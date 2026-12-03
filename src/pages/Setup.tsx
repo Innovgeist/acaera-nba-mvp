@@ -78,8 +78,8 @@ function InstituteProfile() {
           </Card>
           <Card title="Head of Department (feeds pre-qualifier PQ6)">
             <div className="flex flex-wrap gap-6 text-sm">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={data.hod.regular} onChange={(e) => mutate((d) => { d.hod.regular = e.target.checked; })} className="h-4 w-4 accent-[#1a425f]" /> Regular appointment</label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={data.hod.phd} onChange={(e) => mutate((d) => { d.hod.phd = e.target.checked; })} className="h-4 w-4 accent-[#1a425f]" /> Holds a PhD in CAY</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={data.hod.regular} onChange={(e) => mutate((d) => { d.hod.regular = e.target.checked; })} className="h-4 w-4 accent-[#2b5280]" /> Regular appointment</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={data.hod.phd} onChange={(e) => mutate((d) => { d.hod.phd = e.target.checked; })} className="h-4 w-4 accent-[#2b5280]" /> Holds a PhD in CAY</label>
             </div>
             <Note>Name withheld: the prototype holds no personal names.</Note>
           </Card>
@@ -114,7 +114,7 @@ function InstituteProfile() {
             {alliedCandidates.map((p) => (
               <li key={p.name}>
                 <label className="flex items-center gap-2">
-                  <input type="checkbox" className="h-4 w-4 accent-[#1a425f]" checked={data.allied.includes(p.name)}
+                  <input type="checkbox" className="h-4 w-4 accent-[#2b5280]" checked={data.allied.includes(p.name)}
                     onChange={(e) => mutate((d) => { d.allied = e.target.checked ? [...d.allied, p.name] : d.allied.filter((x) => x !== p.name); })} />
                   {p.name} <span className="text-xs text-slate-500">(intake {p.intake[0]})</span>
                 </label>
@@ -159,8 +159,8 @@ function TierProgram() {
           </Card>
           <Card title="Eligibility strip inputs">
             <div className="space-y-2 text-sm">
-              <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[#1a425f]" checked={data.institute.programFullTime} onChange={(e) => mutate((d) => { d.institute.programFullTime = e.target.checked; })} /> Full-time program (part-time is not considered)</label>
-              <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[#1a425f]" checked={data.institute.programTitleMatches} onChange={(e) => mutate((d) => { d.institute.programTitleMatches = e.target.checked; })} /> Program title matches the approval letters</label>
+              <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[#2b5280]" checked={data.institute.programFullTime} onChange={(e) => mutate((d) => { d.institute.programFullTime = e.target.checked; })} /> Full-time program (part-time is not considered)</label>
+              <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[#2b5280]" checked={data.institute.programTitleMatches} onChange={(e) => mutate((d) => { d.institute.programTitleMatches = e.target.checked; })} /> Program title matches the approval letters</label>
             </div>
           </Card>
           <Card title="Sample data">

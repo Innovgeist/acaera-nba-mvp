@@ -1,6 +1,6 @@
 import { ArrowRight, CheckCircle2, CircleDashed, Lightbulb, MousePointerClick, PlayCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Callout, Card, Chip, RealityTag, SampleChip } from '../components/ui';
+import { Callout, Card, Chip, PageHeader, RealityTag, SampleChip } from '../components/ui';
 import { MODULES, MODULE_HELP, ROLES } from '../lib/modules';
 import { useModel } from '../store';
 import { moduleWeight } from './Planned';
@@ -33,16 +33,12 @@ export default function Guide() {
   const built = MODULES.filter((m) => m.built);
   return (
     <div className="mx-auto max-w-[1000px] space-y-5">
-      <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-        <p className="flex items-center gap-1.5 text-xs font-bold text-sky-700"><PlayCircle size={14} aria-hidden /> DEMO GUIDE</p>
-        <h1 className="mt-1 text-2xl font-bold text-navy">What this prototype shows</h1>
-        <p className="mt-2 text-sm text-slate-700">
-          Acaera helps a college prepare for NBA accreditation: see the likely score, find what blocks the award, calculate marks with the official formulas,
-          track the evidence files, and prepare the submission. This is a clickable wireframe with <strong>fictional sample data</strong> (Demo College of Engineering, Lucknow).
-          Nothing is saved to a server; edits reset when the page reloads.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2"><SampleChip /><Chip tone="sky">8 of 16 modules built (P0)</Chip></div>
-      </div>
+      <PageHeader
+        icon={<PlayCircle size={18} className="text-sky-700" aria-hidden />}
+        title="Demo guide: what this prototype shows"
+        description={<>Acaera helps a college prepare for NBA accreditation: see the likely score, find what blocks the award, calculate marks with the official formulas, track the evidence files, and prepare the submission. This is a clickable wireframe with <strong>fictional sample data</strong> (Demo College of Engineering, Lucknow). Nothing is saved to a server; edits reset when the page reloads.</>}
+        tags={<><SampleChip /><Chip tone="sky">8 of 16 modules built (P0)</Chip></>}
+      />
 
       <Card title="A 10-minute demo path">
         <ol className="space-y-3">

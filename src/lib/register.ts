@@ -47,13 +47,25 @@ export function rubricParts(r: RegisterRow, tier: Tier): { key: string; label: s
     text = text.replace('T-II:', '');
   }
   const out: { key: string; label: string; marks: number }[] = [];
-  text.split(';').forEach((seg) => {
-    const m = seg.trim().match(/^([A-F])\s+(.*?)\s+(\d+)(?:\s*\(.*\))?$/);
+  // Drop a leading note such as "base year CAYm3." so the text starts at part A.
+  if (!/^[A-F]\s/.test(text.trim())) text = text.replace(/^[^;]*?\.\s+(?=[A-F]\s)/, '');
+  // Split on ";" but not inside brackets, e.g. "A amount 6 (>6L =6; >4L =4)" is one part.
+  text.split(/;(?![^(]*\))/).forEach((raw) => {
+    // Keep only the first sentence of a part: a trailing note such as "If all POs are met ... this becomes 20"
+    // must not be read as a rubric mark. A sentence ends at ". " followed by a capital ("e.g. letter" and "1.2.4" do not end one).
+    const seg = raw.trim().split(/\.\s+(?=[A-Z])/)[0].trim();
+    const paren = seg.match(/^([A-F])\s+(.*?)\s*\((\d+)\)(?:,.*)?$/); // "A API year 1 (5)": the marks are the bracketed number
+    const std = seg.match(/^([A-F])\s+(.*?)\s+(\d+)(?:\s*\(.*\))?$/); // "A availability 4", "A amount 6 (>6L =6 ...)"
+    const eq = seg.match(/^([A-F])\s+(.*?)\s*\(.*=\s*(\d+)\)$/); // "B minimum 50 hours (3 marks per year = 9)": the total after "="
+    const m = paren ?? std ?? eq;
     if (m) out.push({ key: m[1], label: m[2], marks: Number(m[3]) });
     else {
-      const bare = seg.trim().match(/^([A-F])\s+(\d+)$/);
+      const bare = seg.match(/^([A-F])\s+(\d+)$/);
       if (bare) out.push({ key: bare[1], label: '', marks: Number(bare[2]) });
     }
   });
-  return out;
+  // The chips must add up to the row's marks. If they do not (a tier whose rubric the register text does not describe),
+  // show none rather than a wrong set.
+  const sum = out.reduce((a, b) => a + b.marks, 0);
+  return Math.abs(sum - marksOf(r, tier)) < 0.001 ? out : [];
 }

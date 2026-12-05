@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as nba from './nba';
-import { NO_WHAT_IF, courseResults, deriveModel, outcomeTable } from './model';
-import { CRITERIA, REGISTER, inTier, marksOf } from './register';
+import { NO_WHAT_IF, courseResults, deriveModel, fullOutcomeTable, outcomeTable } from './model';
+import { CRITERIA, REGISTER, inTier, marksOf, rowId, rubricParts } from './register';
 import { initialData } from '../data/sample';
 
 const near = (a: number, b: number, d = 2) => expect(nba.round(a, d)).toBeCloseTo(b, d);
@@ -110,5 +110,37 @@ describe('M4 attainment (spec 6.5)', () => {
   });
   it('draft sheet is excluded from the roll-up', () => {
     expect(courseResults(data)[1].completeness.complete).toBe(false);
+  });
+});
+
+describe('full PO / PSO table', () => {
+  const t = fullOutcomeTable(initialData());
+  it('lists PO1-PO11 and PSO1-PSO3 in order', () => {
+    expect(t.map((x) => x.code)).toEqual([...Array.from({ length: 11 }, (_, i) => `PO${i + 1}`), 'PSO1', 'PSO2', 'PSO3']);
+  });
+  it('keeps mapped values and marks the rest as unmapped', () => {
+    near(t.find((x) => x.code === 'PO4')!.overall!, 0.6);
+    const unmapped = t.filter((x) => x.courses.length === 0).map((x) => x.code);
+    expect(unmapped).toEqual(['PO6', 'PO7', 'PO8', 'PO9', 'PO10', 'PO11', 'PSO3']);
+    expect(t.find((x) => x.code === 'PO6')!.met).toBeNull();
+  });
+});
+
+describe('rubric part chips', () => {
+  it('add up to the row marks in both tiers', () => {
+    for (const tier of ['I', 'II'] as const) {
+      for (const r of REGISTER.filter((x) => inTier(x, tier))) {
+        const parts = rubricParts(r, tier);
+        if (parts.length) expect(parts.reduce((a, b) => a + b.marks, 0), `${tier} ${rowId(r)}`).toBeCloseTo(marksOf(r, tier), 3);
+      }
+    }
+  });
+  it('1.2.3 is A 7 and B 3, not B 20', () => {
+    const r = REGISTER.find((x) => x.ref2 === '1.2.3')!;
+    expect(rubricParts(r, 'II').map((p) => `${p.key}${p.marks}`)).toEqual(['A7', 'B3']);
+  });
+  it('8.4 reads the bracketed marks and 6.2.5 keeps its amount band', () => {
+    expect(rubricParts(REGISTER.find((x) => x.ref2 === '8.4')!, 'II').map((p) => `${p.key}${p.marks}`)).toEqual(['A5', 'B5', 'C5']);
+    expect(rubricParts(REGISTER.find((x) => x.ref2 === '6.2.5')!, 'II').map((p) => `${p.key}${p.marks}`)).toEqual(['A6', 'B4']);
   });
 });

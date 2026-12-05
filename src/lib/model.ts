@@ -7,7 +7,7 @@ import type { Gate, Grade, TenureBucket } from './nba';
 import {
   CRITERIA, REGISTER_BY_ID, clauseOf, criterionName, inTier, linkMatches, marksOf, rowId, rowsForCriterion, rowsFor, type RegisterRow,
 } from './register';
-import { initialData } from '../data/sample';
+import { POS, PSOS, initialData } from '../data/sample';
 import type { DataState, Faculty, Tier, WhatIf } from '../types';
 
 export const NO_WHAT_IF: WhatIf = { extraPhd: 0, extraOther: 0, placementDelta: 0, intakeDelta: 0 };
@@ -381,6 +381,12 @@ export interface OutcomeRow {
   overall?: number;
   met: boolean | null;
   courses: string[];
+}
+
+/** Every PO (1 to 11) and PSO (1 to 3), in order. An outcome no course maps to has no values and no courses. */
+export function fullOutcomeTable(data: DataState): OutcomeRow[] {
+  const have = new Map(outcomeTable(data).map((r) => [r.code, r]));
+  return [...POS, ...PSOS].map((code) => have.get(code) ?? { code, met: null, courses: [], indirect: data.att.indirect[code]?.value });
 }
 
 /** 3.8.1 to 3.8.3 roll-up over every course whose sheet passes the completeness gate. */

@@ -26,15 +26,9 @@ export function Spinner({ size = 16, className }: { size?: number; className?: s
 /** Full-page loading state: spinner, what is loading, and a quiet skeleton of the page. */
 export function PageLoader({ label }: { label: string }) {
   return (
-    <div role="status" aria-live="polite" className="mx-auto max-w-[1100px] space-y-4">
-      <p className="flex items-center gap-2 text-sm font-medium text-navy"><Spinner size={18} className="text-sky" /> Loading {label}…</p>
-      <div className="space-y-3 motion-safe:animate-pulse" aria-hidden>
-        <div className="h-20 rounded-lg bg-slate-200/70" />
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="h-32 rounded-lg bg-slate-200/70" /><div className="h-32 rounded-lg bg-slate-200/70" /><div className="h-32 rounded-lg bg-slate-200/70" />
-        </div>
-        <div className="h-48 rounded-lg bg-slate-200/70" />
-      </div>
+    <div role="status" aria-live="polite" className="flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center gap-3 text-center">
+      <Spinner size={44} className="text-sky" />
+      <p className="text-sm font-medium text-navy">Loading {label}…</p>
     </div>
   );
 }

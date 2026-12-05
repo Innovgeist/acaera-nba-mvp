@@ -57,7 +57,7 @@ See "Assumptions" in `docs/REFERENCE.md` (success-rate base 118/116, 5.4 provisi
 ## UI conventions (shared kit in `src/components/ui.tsx`)
 - One page header: `PageHeader` (title, one plain line, tags on the right). Do not hand-roll page header cards. `ModulePage` already uses it.
 - One loader: `Spinner`, `PageLoader`, and `<Btn loading>`. One empty state: `EmptyState`. Table headers use `th` (sentence case, no all-caps).
-- Page-to-page navigation shows `PageLoader` for 1 second (`NAV_DELAY_MS` in `src/lib/config.ts`, applied in `Layout`). Sign-in uses the same delay. Tab switches inside a page are never delayed. URL options go before the `#`: `?fast` (no delay), `?delay=2500` (custom).
+- Page-to-page navigation shows `PageLoader` for 0.5 second (`NAV_DELAY_MS` in `src/lib/config.ts`, applied in `Layout`). Sign-in uses the same delay. Tab switches inside a page are never delayed. URL options go before the `#`: `?fast` (no delay), `?delay=2500` (custom).
 - Header is light (white, like acaera.in). The side menu lists built modules; planned ones sit under "Coming later".
 - `src/smoke.test.tsx` renders every route for every role and all branches. Add new routes to its `PATHS` list.
 

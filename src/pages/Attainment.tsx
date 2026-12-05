@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer,
 import { ActionQueue } from '../components/blocks';
 import { ModulePage, Note, ScreenIntro } from '../components/Shell';
 import { Btn, Callout, Card, Chip, NumInput, cn, fmt, td, tdNum, th } from '../components/ui';
-import { courseResults, outcomeTable, yearHeader } from '../lib/model';
+import { courseResults, fullOutcomeTable, outcomeTable, yearHeader } from '../lib/model';
 import { round } from '../lib/nba';
 import { POS, PSOS } from '../data/sample';
 import { useStore } from '../store';
@@ -11,7 +11,7 @@ import { useStore } from '../store';
 const STATUS: Record<string, { label: string; tone: 'green' | 'amber' | 'red' | 'slate' }> = {
   met: { label: 'Met', tone: 'green' }, below: { label: 'Below target', tone: 'amber' }, critical: { label: 'Gap', tone: 'red' },
 };
-const OUT_COLS = [...POS, ...PSOS.slice(0, 2)];
+const OUT_COLS = [...POS, ...PSOS];
 
 function CourseSheet() {
   const data = useStore((s) => s.data);
@@ -144,16 +144,24 @@ function PoTables() {
   const data = useStore((s) => s.data);
   const a = data.att;
   const results = courseResults(data);
-  const table = outcomeTable(data);
+  const table = fullOutcomeTable(data);
   const used = results.filter((r) => r.completeness.complete);
   const chart = table.map((t) => ({ name: t.code, overall: t.overall !== undefined ? round(t.overall, 2) : 0, met: t.met }));
-  const pos = table.filter((t) => t.code.startsWith('PO'));
-  const psos = table.filter((t) => t.code.startsWith('PSO'));
+  // Only outcomes that some complete course maps to have attainment data.
+  const pos = table.filter((t) => t.code.startsWith('PO') && t.courses.length > 0);
+  const psos = table.filter((t) => t.code.startsWith('PSO') && t.courses.length > 0);
+  const unmapped = table.filter((t) => t.courses.length === 0).map((t) => t.code);
+  const unmappedPos = unmapped.filter((c) => !c.startsWith('PSO'));
   const years = new Set(used.map((r) => data.courses.find((c) => c.code === r.code)!.studyYear));
 
   return (
     <>
       <ScreenIntro id="S4.3" goal="Program-level roll-up: Tables 3.8.1, 3.8.2 and 3.8.3." />
+      {unmapped.length > 0 && (
+        <Callout tone="warn" title={`${unmapped.length} of ${table.length} outcomes have no attainment yet`}>
+          {unmapped.join(', ')} {unmapped.length === 1 ? 'is' : 'are'} not mapped to any course with a complete sheet in this sample. NBA expects attainment for every PO and PSO, so map each one to at least one course before the visit.
+        </Callout>
+      )}
       <Card title="Table 3.8.1 · Direct attainment (course × PO/PSO)" pad={false}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px]">
@@ -196,18 +204,19 @@ function PoTables() {
               <RTooltip />
               <ReferenceLine y={a.target} stroke="#2b5280" strokeDasharray="5 4" label={{ value: `Target ${a.target}`, fontSize: 11, fill: '#2b5280', position: 'insideTopRight' }} />
               <Bar dataKey="overall" isAnimationActive={false}>
-                {chart.map((c) => <Cell key={c.name} fill={c.met ? '#2b5280' : '#f59e0b'} />)}
+                {chart.map((c) => <Cell key={c.name} fill={c.met === null ? '#cbd5e1' : c.met ? '#2b5280' : '#f59e0b'} />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <p className="text-xs text-slate-600">Navy = target met; amber = below target. Values are in the table above.</p>
+        <p className="text-xs text-slate-600">Navy = target met; amber = below target; grey = not mapped to any course yet. Values are in the table above.</p>
       </Card>
 
       <Card title="Evaluator view (3.7.2 and 3.8 checklist)">
         <ul className="space-y-1.5 text-sm">
           {[
             [pos.length >= 2, `At least two POs verified: ${pos.length} POs with attainment data (${pos.map((p) => p.code).join(', ')})`],
+            [unmappedPos.length === 0, unmappedPos.length === 0 ? 'Every PO is mapped to a course' : `${pos.length} of ${POS.length} POs have attainment data. Not mapped: ${unmappedPos.join(', ')}`],
             [psos.length >= 2, `At least two PSOs verified: ${psos.length} (${psos.map((p) => p.code).join(', ')})`],
             ...[1, 2, 3, 4].map((y): [boolean, string] => [years.has(y), `One course with a complete sheet for year ${y}: ${years.has(y) ? 'yes' : 'none in this sample'}`]),
           ].map(([ok, text], i) => (

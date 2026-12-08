@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Btn, Card, Chip, EmptyState, PageHeader, RealityTag, SampleChip, Select, Tabs, cn, td, th } from '../components/ui';
 import { BRANCHES } from '../data/branches';
 import { roleById } from '../lib/modules';
+import { isOffice } from '../lib/offices';
 import { countBy, dueLabel, useTasks, type Task, type TaskStatus } from '../lib/tasks';
 import { useStore } from '../store';
 import type { BranchId } from '../types';
@@ -62,7 +63,7 @@ export default function Pending() {
 
   const heading =
     role === 'faculty' ? 'What is pending in your courses' : role === 'hod' ? 'What is pending in your department, and with whom' :
-    role === 'office' ? 'Files your office needs to provide' : 'What is pending across the college, and with whom';
+    isOffice(role) ? 'Files your office needs to provide' : 'What is pending across the college, and with whom';
 
   return (
     <div className="mx-auto max-w-[1240px] space-y-4">

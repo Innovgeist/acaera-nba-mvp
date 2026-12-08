@@ -1,16 +1,54 @@
 import type { Tier } from './lib/nba';
 export type { Tier };
 
-export type RoleId = 'iqac' | 'director' | 'dean' | 'hod' | 'faculty' | 'office' | 'consultant';
+/** The four office roles each own a set of institute files (see lib/offices.ts). */
+export type OfficeRole = 'registrar' | 'tnp' | 'library' | 'accounts';
+export type RoleId = 'iqac' | 'director' | 'dean' | 'hod' | 'faculty' | OfficeRole | 'consultant';
 export type BranchId = 'CSE' | 'IT' | 'ECE' | 'MECH';
 
-/** Demo sign-in session. No authentication: just who the presenter is pretending to be. */
+/** Signed-in session. Client-side only: this is demo access control, not security. */
 export interface Session {
   role: RoleId;
   /** For HoD and Professor this is fixed; others may switch branch. */
   branch: BranchId;
   /** Professor id such as F-014 (faculty role only). */
   person?: string;
+  /** The directory user behind this session (absent in tests and legacy callers). */
+  userId?: string;
+}
+
+/** Salted password hash. `alg` records how it was made so a browser without WebCrypto can still verify. */
+export interface PasswordHash { alg: 'pbkdf2' | 'sha256x'; iter: number; salt: string; hash: string }
+
+export type UserStatus = 'invited' | 'active' | 'suspended';
+
+/** A person in the workspace directory. Names are pseudonyms and emails are fictional (.example). */
+export interface User {
+  id: string;
+  email: string;
+  displayName: string;
+  role: RoleId;
+  branch?: BranchId;
+  /** Professor id such as F-014 (faculty role only). */
+  person?: string;
+  status: UserStatus;
+  pw?: PasswordHash;
+  /** One-time activation code, present while status is `invited`. Shown to the admin because no email is sent. */
+  inviteCode?: string;
+  createdBy: string;
+  createdAt: string;
+  lastSignIn?: string;
+}
+
+/** Append-only record of who did what. */
+export interface AuditEvent {
+  id: string;
+  at: string;
+  actorId: string;
+  actorLabel: string;
+  action: string;
+  target: string;
+  detail?: string;
 }
 export type Reality = 'PARTLY LIVE' | 'CONCEPT';
 

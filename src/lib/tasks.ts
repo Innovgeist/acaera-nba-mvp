@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { BranchId, DataState, Session } from '../types';
 import { courseResults, deriveModel, type Model } from './model';
+import { ownsFile } from './offices';
 
 import { useAllBranches, useStore } from '../store';
 
@@ -120,7 +121,8 @@ export function visibleTo(tasks: Task[], s: Session): Task[] {
   switch (s.role) {
     case 'faculty': return tasks.filter((t) => t.professorId === s.person && t.branch === s.branch);
     case 'hod': return tasks.filter((t) => t.branch === s.branch);
-    case 'office': return tasks.filter((t) => t.holderRole === 'office');
+    case 'registrar': case 'tnp': case 'library': case 'accounts':
+      return tasks.filter((t) => t.holderRole === 'office' && ownsFile(s.role, t.holder));
     default: return tasks; // director, dean, iqac, consultant: every branch
   }
 }

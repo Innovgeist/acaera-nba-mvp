@@ -19,9 +19,9 @@ Brand (taken from https://www.acaera.in/, Inter font; logo at public/acaera-icon
 1. **All NBA formulas live only in `src/lib/nba.ts`** as pure functions. `model.ts` composes them; pages/components never re-implement a formula.
 2. Every module page shows its **reality tag** (PARTLY LIVE or CONCEPT) and a **SAMPLE DATA** marker (`RealityTag`, `SampleChip`, via `ModulePage`).
 3. **Never show student names or PAN numbers.** Faculty are pseudonyms (F-001...). PAN is fully masked.
-4. **No backend.** Do not add servers, fetches, or persistence beyond in-memory Zustand.
+4. **No backend.** Do not add servers or network fetches. Amended by the user (Dec 2026): the browser's **IndexedDB** may hold the user directory, audit trail, session and (from phase B) uploaded documents, through `src/lib/persist.ts` only. Branch sample data stays in memory and resets on reload. Client-side access control is demo only and must never be described as security.
 5. Sample college: Demo College of Engineering, Lucknow, Tier II, CAY 2025-26 (spec Section 6). Numbers must keep reproducing: total 698.35, PhD share 29.98%, SFR 18.34, enrolment 83.06, placement 64.46.
-6. Scope is phased: **P0 built** (M0, M1, M2, M4, M6, M7, M11, M13). Do **not** start P1/P2 without the user's go-ahead.
+6. Scope is phased: **P0 built** (M0, M1, M2, M4, M6, M7, M11, M13). Do **not** start P1/P2 without the user's go-ahead. Go-ahead given for the users-and-documents work (M15 roles and audit, M11 upgrade): see `docs/PLAN_users_and_documents.md`. Phase A is built; B to E follow in order.
 7. Confirm before destructive shell commands. Do not kill all node processes (a blanket `taskkill /IM node.exe` was denied once).
 
 ## Layout
@@ -46,8 +46,12 @@ Brand (taken from https://www.acaera.in/, Inter font; logo at public/acaera-icon
 See "Assumptions" in `docs/REFERENCE.md` (success-rate base 118/116, 5.4 provision mark, band interpolation, Tier I scaling, CS302 added).
 
 ## Sign-in, roles and branches
-- App opens on `/signin` (dummy; no password). `session` in the store; `Layout` redirects to `/signin` when null.
-- Roles (`ROLES` in `src/lib/modules.ts`): director, dean (same view and power; replaced Principal), hod, faculty (Professor), iqac, office, consultant. Per role: persona, landing, `nav`, `editable`, `home`, `seesPlanned`, `strip`, `switchBranch`. `canOpen()` is the route guard.
+- App opens on `/signin`: real email + password against a directory kept in IndexedDB (demo security only). `session` in the store; `Layout` redirects to `/signin` when null. `App.tsx` `Gate` waits for `store.ready` (saved state read, directory seeded, session restored) before routing.
+- Seeded demo accounts (`src/data/users.ts`): one per role, one HoD per branch, one per professor; all use `DEMO_PASSWORD` (shown on the sign-in page). Emails are fictional `.example`; names are role titles and professor IDs. Invited users get a one-time code and activate on the Activate tab. 5 wrong passwords lock an email for 30 s.
+- Top-bar user menu: Switch user (demo shortcut, no password, audit-logged; disabled by `?noswitch` before the `#`) and Sign out. Store directory actions: `login`, `activate`, `inviteUser`, `setUserStatus`, `changeUserRole`, `reissueInvite`, `switchUser`, `resetDemo`; every one writes the audit trail (`audit`).
+- Roles (`ROLES` in `src/lib/modules.ts`): director, dean (same view and power; replaced Principal), hod, faculty (Professor), iqac (workspace admin), four office roles (registrar, tnp, library, accounts), consultant. Per role: persona, landing, `nav`, `editable`, `home`, `seesPlanned`, `strip`, `switchBranch`. `canOpen()` is the route guard. `src/lib/offices.ts` maps file owner strings to office roles (`ownsFile`).
+- Permissions: ONE table in `src/lib/access.ts` (`PERMISSIONS`, `can`, `denyReason`; hooks `useCan`, `useActor`). Screens must use it, never their own role checks. `access.test.ts` covers the grid.
+- Storage: `src/lib/persist.ts` (IndexedDB kv + blob store, memory fallback with a visible warning), `src/lib/crypto.ts` (PBKDF2, pure-JS SHA-256 fallback for plain-http demos, SHA-256 for document hashes).
 - Four branches (CSE, IT, ECE, MECH) in `src/data/branches.ts`: CSE is the spec sample; others are deterministic variations. Store keeps the active branch in `data` and the rest in `stash`; `setBranch` swaps them. Use `useAllBranches()` for cross-branch views.
 - HoD and Professor are tied to one branch; Professor is tied to a person (e.g. F-014) via `course.faculty = 'Faculty F-014'`.
 - Pending work: `src/lib/tasks.ts` derives `Task[]` (files, course sheets, outcomes, gates) with deterministic due dates; `visibleTo()` applies role scope; `useTasks()` is the hook. `/pending` and `pages/RoleHome.tsx` render it. Notification system later: read this same list.

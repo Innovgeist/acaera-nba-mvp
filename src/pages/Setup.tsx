@@ -3,22 +3,23 @@ import { ModulePage, Note, ScreenIntro } from '../components/Shell';
 import { Btn, Callout, Card, Chip, Field, Select, TextInput, cn, td, th } from '../components/ui';
 import { yearHeader, yearLabel, offsetName, batchNames } from '../lib/model';
 import { ROLES, MODULES } from '../lib/modules';
-import { branchById } from '../data/branches';
 import { CRITERIA } from '../lib/register';
 import { cayLabel, useStore } from '../store';
-import type { Tier } from '../types';
+import type { RoleId, Tier } from '../types';
 
 const TYPES = ['Institute of National Importance', 'Deemed University', 'University', 'Autonomous', 'Non-Autonomous (Affiliated)', 'Other'];
 const OWNERS = ['Central Government', 'State Government', 'Government Aided', 'Self-financing', 'Other'];
 const suggestTier = (t: string): Tier | null => (['Institute of National Importance', 'Deemed University', 'University', 'Autonomous'].includes(t) ? 'I' : t === 'Non-Autonomous (Affiliated)' ? 'II' : null);
 
 function RoleChooser() {
-  const { role, signIn, branch } = useStore();
+  const { role, branch, users, switchUser } = useStore();
   const nav = useNavigate();
+  // The account to switch to for a role: the one in the current department for HoD and Professor, otherwise the only one.
+  const accountFor = (r: RoleId) => users.find((u) => u.status === 'active' && u.role === r && (!u.branch || u.branch === branch));
   return (
     <>
-      <ScreenIntro id="S0.1" goal="Let the presenter switch persona without a real login." />
-      <Callout tone="info">Demo only. There is no authentication: the role changes the landing page and which cards are editable. The real switch is Sign out, then the sign-in page.</Callout>
+      <ScreenIntro id="S0.1" goal="Let the presenter switch persona without typing a password." />
+      <Callout tone="info">Demo shortcut. Switching signs you in as that role's demo account without a password and is recorded in the audit trail. To test the real sign-in, sign out and use the sign-in page.</Callout>
       <Card pad={false}>
         <table className="w-full">
           <thead><tr><th className={th}>Role</th><th className={th}>Cares about</th><th className={th}>Lands on</th><th className={th}>Can edit</th><th className={th} /></tr></thead>
@@ -29,7 +30,11 @@ function RoleChooser() {
                 <td className={td}>{r.cares}</td>
                 <td className={td}>{MODULES.find((m) => m.path === r.landing)?.nav ?? 'Dashboard'}</td>
                 <td className={td}>{r.editable.length ? r.editable.join(', ') : 'none (read-only)'}</td>
-                <td className={td}><Btn size="sm" variant={role === r.id ? 'ghost' : 'outline'} onClick={() => { signIn({ role: r.id, branch, person: r.id === 'faculty' ? branchById(branch).professors[0] : undefined }); nav(r.landing); }}>{role === r.id ? 'Current' : 'Use this role'}</Btn></td>
+                <td className={td}>{(() => {
+                  const acct = accountFor(r.id);
+                  return <Btn size="sm" variant={role === r.id ? 'ghost' : 'outline'} disabled={role === r.id || !acct} title={acct ? acct.email : 'No active account for this role'}
+                    onClick={() => { if (acct) { switchUser(acct.id); nav(r.landing); } }}>{role === r.id ? 'Current' : 'Use this role'}</Btn>;
+                })()}</td>
               </tr>
             ))}
           </tbody>

@@ -1,13 +1,15 @@
-import { AlertTriangle, Home, HelpCircle, ListChecks, LogOut, UserCircle2, BookOpenCheck, ClipboardCheck, Download, FolderOpen, Gauge, GraduationCap, LayoutDashboard, Lock, Plug, Settings, ShieldCheck, Target, Users, Wrench, Eye, FlaskConical, Building2, Info } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { AlertTriangle, ChevronDown, Home, HelpCircle, ListChecks, LogOut, UserCircle2, BookOpenCheck, ClipboardCheck, Download, FolderOpen, Gauge, GraduationCap, LayoutDashboard, Lock, Plug, Settings, ShieldCheck, Target, Users, Wrench, Eye, FlaskConical, Building2, Info } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { MODULES, MODULE_HELP, ROLES, canOpen, moduleById, roleById, type ModuleId, type ModuleMeta } from '../lib/modules';
-import { cayLabel, useCanEdit, useModel, useStore } from '../store';
+import { cayLabel, useCanEdit, useCurrentUser, useModel, useStore } from '../store';
 import { BRANCHES } from '../data/branches';
 import { countBy, useTasks } from '../lib/tasks';
 import { NO_WHAT_IF } from '../lib/model';
 import { Btn, Callout, Chip, PageHeader, PageLoader, RealityTag, SampleChip, Select, Tabs, cn } from './ui';
-import { NAV_DELAY_MS } from '../lib/config';
+import { NAV_DELAY_MS, SWITCH_USER_ENABLED } from '../lib/config';
+import { isOffice } from '../lib/offices';
+import { storageMode } from '../lib/persist';
 import { SubCriterionDrawer } from './Drawer';
 import type { Tier } from '../types';
 
@@ -29,12 +31,71 @@ const ICONS: Record<ModuleId, ReactNode> = {
   M14: <Plug size={16} />, M15: <Lock size={16} />,
 };
 
-function TopBar() {
-  const { tier, setTier, cayStart, setCay, role, session, branch, setBranch, signOut, data } = useStore();
+/** Who is signed in, with Switch user (demo shortcut) and Sign out. */
+function UserMenu() {
+  const { role, session, signOut, switchUser, users } = useStore();
+  const me = useCurrentUser();
   const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const who = me?.displayName ?? (role === 'faculty' && session?.person ? `Professor ${session.person}` : roleById(role).label.split(' (')[0]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+
+  const others = users.filter((u) => u.status === 'active');
+  return (
+    <div ref={box} className="relative border-l border-slate-200 pl-3 text-xs text-slate-700">
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold text-navy hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky">
+        <UserCircle2 size={16} aria-hidden /> {who} <ChevronDown size={13} aria-hidden />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-50 mt-1 w-72 rounded-md border border-slate-200 bg-white p-2 shadow-lg">
+          <div className="border-b border-slate-100 px-2 pb-2">
+            <p className="text-sm font-semibold text-navy">{who}</p>
+            <p className="text-slate-500">{me?.email ?? 'Signed in without an account (test session)'}</p>
+            {(roleById(role).label !== who || role === 'hod' || role === 'faculty') && (
+              <p className="mt-0.5 text-slate-600">{roleById(role).label}{session?.branch && (role === 'hod' || role === 'faculty') ? ` · ${session.branch}` : ''}</p>
+            )}
+          </div>
+          {SWITCH_USER_ENABLED && others.length > 1 && (
+            <div className="border-b border-slate-100 py-2">
+              <p className="px-2 pb-1 font-semibold text-slate-500">Switch user <span className="font-normal">(demo shortcut, no password)</span></p>
+              <ul className="max-h-60 space-y-0.5 overflow-y-auto">
+                {others.map((u) => (
+                  <li key={u.id}>
+                    <button type="button" role="menuitem" disabled={u.id === me?.id}
+                      onClick={() => { switchUser(u.id); setOpen(false); nav(roleById(u.role).landing); }}
+                      className={cn('flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-sky', u.id === me?.id ? 'bg-navy-50 font-semibold text-navy' : 'hover:bg-slate-100')}>
+                      <span className="truncate">{u.displayName}</span>
+                      {u.id === me?.id && <span className="text-[10px] text-slate-500">current</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); signOut(); nav('/signin'); }}
+            className="mt-1 flex w-full items-center gap-2 rounded px-2 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky">
+            <LogOut size={13} aria-hidden /> Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TopBar() {
+  const { tier, setTier, cayStart, setCay, role, branch, setBranch, data } = useStore();
   const r = roleById(role);
   const cayOptions = Array.from(new Set([2024, 2025, 2026, 2027, cayStart])).sort().map((y) => ({ value: y, label: `CAY ${cayLabel(y)}` }));
-  const who = role === 'faculty' && session?.person ? `Professor ${session.person}` : r.label.split(' (')[0];
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
@@ -45,7 +106,7 @@ function TopBar() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 lg:ml-auto">
-          {role !== 'office' && (
+          {!isOffice(role) && (
             r.switchBranch ? (
               <label className="flex items-center gap-1.5 text-xs text-slate-600">
                 Branch
@@ -73,12 +134,7 @@ function TopBar() {
 
           <Select ariaLabel="Current academic year" value={cayStart} onChange={setCay} options={cayOptions} />
 
-          <span className="flex items-center gap-2 border-l border-slate-200 pl-3 text-xs text-slate-700">
-            <span className="flex items-center gap-1 font-semibold text-navy"><UserCircle2 size={16} aria-hidden /> {who}</span>
-            <button type="button" onClick={() => { signOut(); nav('/signin'); }} className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky">
-              <LogOut size={13} aria-hidden /> Sign out
-            </button>
-          </span>
+          <UserMenu />
         </div>
       </div>
       {roleById(role).strip && <EligibilityStrip />}
@@ -211,6 +267,11 @@ export function Layout() {
   return (
     <div className="min-h-screen bg-paper">
       <TopBar />
+      {typeof window !== 'undefined' && storageMode() === 'memory' && (
+        <div role="alert" className="border-b border-amber-300 bg-amber-50 px-4 py-1.5 text-xs text-amber-900">
+          This browser is blocking storage, so accounts and anything you upload will be lost when you reload. Open the demo in a normal (not private) window.
+        </div>
+      )}
       <div className="flex">
         <SideNav />
         <main className="min-w-0 flex-1 p-5">

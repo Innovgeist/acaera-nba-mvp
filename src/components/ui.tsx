@@ -187,10 +187,13 @@ export function NumInput({ value, onChange, min, max, step = 1, className, ariaL
   );
 }
 
-export function TextInput({ value, onChange, ariaLabel, className, placeholder }: { value: string; onChange: (s: string) => void; ariaLabel: string; className?: string; placeholder?: string }) {
+export function TextInput({ value, onChange, ariaLabel, className, placeholder, type = 'text', autoComplete, disabled }: { value: string; onChange: (s: string) => void; ariaLabel: string; className?: string; placeholder?: string; type?: 'text' | 'email' | 'password'; autoComplete?: string; disabled?: boolean }) {
   return (
     <input
       aria-label={ariaLabel}
+      type={type}
+      autoComplete={autoComplete}
+      disabled={disabled}
       value={value}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}

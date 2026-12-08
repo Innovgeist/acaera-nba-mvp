@@ -1,5 +1,8 @@
+import { useEffect, type ReactNode } from 'react';
 import { HashRouter, Route, Routes } from 'react-router-dom';
+import { PageLoader } from './components/ui';
 import { Layout } from './components/Shell';
+import { useStore } from './store';
 import Attainment from './pages/Attainment';
 import Dashboard from './pages/Dashboard';
 import Eligibility from './pages/Eligibility';
@@ -37,10 +40,23 @@ export function AppRoutes() {
   );
 }
 
+/** Waits for saved accounts and the session to be read from this browser before showing any page, so there is no flash of the sign-in page after a reload. */
+function Gate({ children }: { children: ReactNode }) {
+  const ready = useStore((s) => s.ready);
+  useEffect(() => {
+    // Hydration normally starts this itself; this covers the case where it already finished before the page mounted.
+    if (!ready && useStore.persist.hasHydrated()) void useStore.getState().init();
+  }, [ready]);
+  if (!ready) return <div className="grid min-h-screen place-items-center bg-paper"><PageLoader label="your workspace" /></div>;
+  return <>{children}</>;
+}
+
 export default function App() {
   return (
     <HashRouter>
-      <AppRoutes />
+      <Gate>
+        <AppRoutes />
+      </Gate>
     </HashRouter>
   );
 }

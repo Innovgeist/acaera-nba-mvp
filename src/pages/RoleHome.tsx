@@ -7,11 +7,11 @@ import { Btn, Card, Chip, EmptyState, GradeChip, PageHeader, ProgressBar, Realit
 import { BRANCHES } from '../data/branches';
 import { courseResults, deriveModel } from '../lib/model';
 import { roleById } from '../lib/modules';
+import { isOffice, ownsFile } from '../lib/offices';
 import { countBy, useTasks } from '../lib/tasks';
 import { useAllBranches, useModel, useStore } from '../store';
 import { DueChip, useNotify, useOpenTask } from './Pending';
 
-const OFFICE = /Registrar|T&P|Librarian|Accounts|Admissions|Exam cell|HR|Research cell/;
 
 function Go({ to, children }: { to: string; children: ReactNode }) {
   return (
@@ -210,7 +210,8 @@ function FacultyHome() {
 
 function Office() {
   const files = useStore((s) => s.data.files);
-  const mine = files.filter((f) => OFFICE.test(f.owner));
+  const role = useStore((s) => s.role);
+  const mine = files.filter((f) => ownsFile(role, f.owner));
   const done = mine.filter((f) => f.status === 'uploaded' || f.status === 'reviewed').length;
   return (
     <>
@@ -241,7 +242,7 @@ export default function RoleHome() {
   const branch = useStore((s) => s.branch);
   const person = useStore((s) => s.session?.person);
   const r = roleById(role);
-  const body = role === 'director' || role === 'dean' ? <CollegeHome /> : role === 'hod' ? <Hod /> : role === 'faculty' ? <FacultyHome /> : role === 'office' ? <Office /> : null;
+  const body = role === 'director' || role === 'dean' ? <CollegeHome /> : role === 'hod' ? <Hod /> : role === 'faculty' ? <FacultyHome /> : isOffice(role) ? <Office /> : null;
   const title = role === 'faculty' ? `Welcome, Professor ${person}` : role === 'hod' ? `Welcome, Head of Department, ${branch}` : `Welcome, ${r.label.split(' (')[0]}`;
   return (
     <div className="mx-auto max-w-[1100px] space-y-4">

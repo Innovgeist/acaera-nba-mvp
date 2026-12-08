@@ -14,3 +14,9 @@ function readDelay(): number {
 }
 
 export const NAV_DELAY_MS = readDelay();
+
+/**
+ * "Switch user" lets one presenter play every stakeholder in a single sitting without typing passwords.
+ * It is a demo shortcut: add ?noswitch before the # to turn it off and show the strict sign-in only.
+ */
+export const SWITCH_USER_ENABLED: boolean = typeof window === 'undefined' || !/[?&]noswitch\b/.test(window.location.search);

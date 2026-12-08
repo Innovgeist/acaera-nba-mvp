@@ -62,6 +62,9 @@ export const PERMISSIONS: Record<RoleId, Partial<Record<Action, Scope>>> = {
   consultant: { 'doc.view': 'visit', 'doc.download': 'visit', 'doc.comment': 'visit', 'audit.view': 'college', 'pack.export': 'visit' },
 };
 
+/** Roles that can only look (Director, Dean, External consultant): pending counts are oversight for them, not their own to-do list. */
+export const isReadOnlyRole = (role: RoleId): boolean => !(['doc.upload', 'doc.review', 'doc.assign'] as Action[]).some((a) => scopeOf(role, a));
+
 /** Who is asking. Built from the signed-in user. */
 export interface Actor {
   role: RoleId;

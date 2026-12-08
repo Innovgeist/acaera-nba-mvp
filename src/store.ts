@@ -6,7 +6,7 @@ import { BRANCHES, branchData } from './data/branches';
 import { seedExtras, seedUsers } from './data/users';
 import { can, denyReason, type Action, type Actor, type Target } from './lib/access';
 import { daysUntil, eligibleAssignees, fileLink, isoDate, reviewerIds, seedActivity, shortTitle } from './lib/activity';
-import { ACTION_KIND, ACTION_LABEL, ACTION_PERMISSION, NEEDS_REASON, STATE_LABEL, describe, nextState, type FlowAction } from './lib/docflow';
+import { ACTION_KIND, ACTION_LABEL, ACTION_PERMISSION, NEEDS_REASON, STATE_LABEL, describe, nextState, selfReviewWhy, type FlowAction } from './lib/docflow';
 import { hashPassword, inviteCode, randomHex, sha256Hex, verifyPassword, passwordProblem } from './lib/crypto';
 import { MIME_BY_EXT, TOTAL_CAP_BYTES, branchOfFile, currentVersion, extOf, fileTarget, formatBytes, liveDocs, seedAll, syncFiles, validateUpload, yearsLabel } from './lib/docs';
 import { NO_WHAT_IF, baselineModel, deriveModel } from './lib/model';
@@ -42,6 +42,8 @@ interface UiState {
   requests: DocRequest[];
   /** In-app inbox messages for every user. No email is sent. */
   notifications: AppNotification[];
+  /** Course owners chosen on the Users screen, keyed "BRANCH|CODE". They override the sample owner and survive a reload. */
+  courseOwners: Record<string, string>;
   /** The sample history (reviews, requests, notifications, audit) has been created once. */
   activitySeeded: boolean;
   /** The signed-in user's id, persisted so a reload keeps the session. */
@@ -109,6 +111,8 @@ interface Actions {
   setUserStatus: (userId: string, status: UserStatus) => { ok: boolean; message?: string };
   changeUserRole: (userId: string, input: { role: RoleId; branch?: BranchId; person?: string }) => { ok: boolean; message?: string };
   reissueInvite: (userId: string) => { ok: boolean; message?: string };
+  /** Give a course to a professor (by professor ID), or hand it back to its sample owner with `person` = null. IQAC only. */
+  assignCourse: (branch: BranchId, code: string, person: string | null) => { ok: boolean; message?: string };
   log: (action: string, target: string, detail?: string) => void;
 
   uploadDocuments: (input: UploadInput) => Promise<UploadResult>;
@@ -147,6 +151,19 @@ const LOCK_MS = 30_000;
 
 const allBranches = (): Record<BranchId, DataState> =>
   Object.fromEntries(BRANCHES.map((b) => [b.id, branchData(b.id)])) as Record<BranchId, DataState>;
+
+/** Put the chosen course owners onto the branch datasets (the current one and every stashed one). */
+function applyOwners(s: { data: DataState; stash: Record<BranchId, DataState>; branch: BranchId; courseOwners: Record<string, string> }): void {
+  const apply = (b: BranchId, d: DataState) => d.courses.forEach((c) => { const p = s.courseOwners[`${b}|${c.code}`]; if (p) c.faculty = `Faculty ${p}`; });
+  apply(s.branch, s.data);
+  (Object.keys(s.stash) as BranchId[]).forEach((b) => { if (b !== s.branch) apply(b, s.stash[b]); });
+}
+
+/** One Head of Department per department: an invited or active one blocks a second. Suspended accounts do not count. */
+export function hodProblem(users: User[], branch: BranchId | undefined, exceptUserId?: string): string | null {
+  const other = users.find((u) => u.role === 'hod' && u.branch === branch && u.status !== 'suspended' && u.id !== exceptUserId);
+  return other ? `${branch} already has a Head of Department (${other.email}). Suspend that account or change its role first.` : null;
+}
 
 /** Professors are known by pseudonym IDs (F-014), never by name, and one ID belongs to one account. */
 export function personProblem(users: User[], person: string | undefined, exceptUserId?: string): string | null {
@@ -243,6 +260,7 @@ export const useStore = create<UiState & Actions>()(
         comments: [],
         requests: [],
         notifications: [],
+        courseOwners: {},
         activitySeeded: false,
         sessionUserId: null,
         ready: false,
@@ -287,6 +305,7 @@ export const useStore = create<UiState & Actions>()(
           s.data = all[s.branch];
           s.stash = all;
           s.whatIf = { ...NO_WHAT_IF };
+          applyOwners(s); // chosen course owners are account settings, so they stay
           syncAll(s); // uploaded documents are kept, so the evidence files still reflect them
         }),
 
@@ -315,7 +334,7 @@ export const useStore = create<UiState & Actions>()(
                   s.audit = [...act.audit, ...s.audit].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)); s.activitySeeded = true;
                 });
               }
-              set((s) => { syncAll(s); });
+              set((s) => { applyOwners(s); syncAll(s); });
               const saved = get().sessionUserId;
               const u = saved ? get().users.find((x) => x.id === saved && x.status === 'active') : undefined;
               if (u) get().signIn(sessionOf(u));
@@ -400,6 +419,7 @@ export const useStore = create<UiState & Actions>()(
           if (get().users.some((u) => u.email === email)) return { ok: false, message: 'A user with this email already exists.' };
           if ((input.role === 'hod' || input.role === 'faculty') && !input.branch) return { ok: false, message: 'Choose a department for this role.' };
           if (input.role === 'faculty') { const m = personProblem(get().users, input.person); if (m) return { ok: false, message: m }; }
+          if (input.role === 'hod') { const m = hodProblem(get().users, input.branch); if (m) return { ok: false, message: m }; }
           const user: User = {
             id: `u-${randomHex(4)}`, email, displayName: input.displayName.trim() || email, role: input.role, branch: input.branch, person: input.person,
             status: 'invited', inviteCode: inviteCode(), createdBy: get().sessionUserId ?? 'system', createdAt: new Date().toISOString(),
@@ -415,6 +435,7 @@ export const useStore = create<UiState & Actions>()(
           if (userId === get().sessionUserId && status === 'suspended') return { ok: false, message: 'You cannot suspend your own account.' };
           const admins = get().users.filter((u) => u.role === 'iqac' && u.status === 'active');
           if (target.role === 'iqac' && status === 'suspended' && admins.length <= 1) return { ok: false, message: 'At least one active IQAC Coordinator must remain.' };
+          if (target.role === 'hod' && status !== 'suspended' && target.status === 'suspended') { const m = hodProblem(get().users, target.branch, userId); if (m) return { ok: false, message: m }; }
           set((s) => {
             const u = s.users.find((x) => x.id === userId)!;
             u.status = status;
@@ -431,11 +452,30 @@ export const useStore = create<UiState & Actions>()(
           if (target.role === 'iqac' && input.role !== 'iqac' && admins.length <= 1) return { ok: false, message: 'At least one active IQAC Coordinator must remain.' };
           if ((input.role === 'hod' || input.role === 'faculty') && !input.branch) return { ok: false, message: 'Choose a department for this role.' };
           if (input.role === 'faculty') { const m = personProblem(get().users, input.person, userId); if (m) return { ok: false, message: m }; }
+          if (input.role === 'hod' && target.status !== 'suspended') { const m = hodProblem(get().users, input.branch, userId); if (m) return { ok: false, message: m }; }
           set((s) => {
             const u = s.users.find((x) => x.id === userId)!;
             const before = `${u.role}${u.branch ? '/' + u.branch : ''}`;
             u.role = input.role; u.branch = input.branch; u.person = input.person;
             push(s, s.users.find((x) => x.id === s.sessionUserId), 'user.role_change', u.email, `${before} to ${input.role}${input.branch ? '/' + input.branch : ''}`);
+          });
+          return { ok: true };
+        },
+
+        assignCourse: (branch, code, person) => {
+          if (!canManage()) return { ok: false, message: 'Only the IQAC Coordinator can assign courses.' };
+          const s0 = get();
+          const course = (branch === s0.branch ? s0.data : s0.stash[branch]).courses.find((c) => c.code === code);
+          if (!course) return { ok: false, message: 'That course does not exist.' };
+          if (person !== null && !s0.users.some((u) => u.role === 'faculty' && u.branch === branch && u.person === person && u.status !== 'suspended')) return { ok: false, message: `${person} is not an active professor in ${branch}.` };
+          set((s) => {
+            const key = `${branch}|${code}`;
+            const was = (branch === s.branch ? s.data : s.stash[branch]).courses.find((c) => c.code === code)!.faculty;
+            if (person === null) delete s.courseOwners[key]; else s.courseOwners[key] = person;
+            const sample = branchData(branch).courses.find((c) => c.code === code)!.faculty;
+            const d = branch === s.branch ? s.data : s.stash[branch];
+            d.courses.find((c) => c.code === code)!.faculty = person === null ? sample : `Faculty ${person}`;
+            push(s, s.users.find((x) => x.id === s.sessionUserId), 'user.assign_course', `${branch}/${code}`, `${was.replace('Faculty ', '')} to ${(person === null ? sample : `Faculty ${person}`).replace('Faculty ', '')}`);
           });
           return { ok: true };
         },
@@ -597,7 +637,9 @@ export const useStore = create<UiState & Actions>()(
           if (why) return { ok: false, message: why };
           const owner = branchOfFile(file, branch);
           const live = liveDocs(get().documents, fileId, owner);
-          const todo = live.filter((d) => nextState(d.state, 'verify') !== null);
+          const todoAll = live.filter((d) => nextState(d.state, 'verify') !== null);
+          const todo = todoAll.filter((d) => !selfReviewWhy('verify', d.createdBy, actor.userId));
+          if (todo.length === 0 && todoAll.length > 0) return { ok: false, message: 'You uploaded this document, so someone else has to verify it.' };
           if (todo.length === 0) {
             const waiting = live.filter((d) => d.state === 'changes_requested').length;
             return { ok: false, message: waiting ? `${waiting} document${waiting === 1 ? ' is' : 's are'} waiting for changes from the owner, so there is nothing to verify yet.` : 'There is nothing waiting for verification in this file.' };
@@ -625,6 +667,8 @@ export const useStore = create<UiState & Actions>()(
           if (!next) return { ok: false, message: `You cannot ${ACTION_LABEL[action].toLowerCase()} a document that is ${STATE_LABEL[d.state].toLowerCase()}.` };
           const why = denyReason(actor, ACTION_PERMISSION[action], fileTarget(file, ctx, actor, { uploaderId: d.createdBy }));
           if (why) return { ok: false, message: why };
+          const selfWhy = selfReviewWhy(action, d.createdBy, actor.userId);
+          if (selfWhy) return { ok: false, message: selfWhy };
           const text = reason?.trim() ?? '';
           if (NEEDS_REASON.includes(action) && text.length < 5) return { ok: false, message: 'Write a short reason so the owner knows what to fix.' };
           set((s) => {
@@ -729,6 +773,7 @@ export const useStore = create<UiState & Actions>()(
             s.failures = {};
             s.data = all[s.branch];
             s.stash = all;
+            s.courseOwners = {};
             s.whatIf = { ...NO_WHAT_IF };
             syncAll(s);
             push(s, undefined, 'demo.reset', 'workspace');
@@ -760,7 +805,7 @@ export const useStore = create<UiState & Actions>()(
             s.requests = state.requests; s.notifications = state.notifications; s.tier = state.tier; s.cayStart = state.cayStart;
             s.activitySeeded = true;
             s.session = null; s.sessionUserId = null; s.failures = {};
-            s.data = all[s.branch]; s.stash = all; s.whatIf = { ...NO_WHAT_IF };
+            s.data = all[s.branch]; s.stash = all; s.courseOwners = {}; s.whatIf = { ...NO_WHAT_IF };
             syncAll(s);
             push(s, undefined, 'demo.import', 'workspace', `imported by ${by?.email ?? 'unknown'}: ${state.users.length} users, ${state.documents.length} documents`);
           });
@@ -772,7 +817,7 @@ export const useStore = create<UiState & Actions>()(
       name: 'acaera-nba-state',
       version: 1,
       storage: createJSONStorage(() => stateStorage),
-      partialize: (s) => ({ users: s.users, audit: s.audit, documents: s.documents, comments: s.comments, requests: s.requests, notifications: s.notifications, activitySeeded: s.activitySeeded, sessionUserId: s.sessionUserId, tier: s.tier, cayStart: s.cayStart }) as unknown as UiState & Actions,
+      partialize: (s) => ({ users: s.users, audit: s.audit, documents: s.documents, comments: s.comments, requests: s.requests, notifications: s.notifications, courseOwners: s.courseOwners, activitySeeded: s.activitySeeded, sessionUserId: s.sessionUserId, tier: s.tier, cayStart: s.cayStart }) as unknown as UiState & Actions,
       // Everything else (branch datasets, what-if, toasts) is rebuilt from the sample on each load.
       onRehydrateStorage: () => (state) => {
         // Browsers only: tests and server rendering call init themselves, or do not need the directory.

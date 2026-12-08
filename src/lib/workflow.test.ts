@@ -104,7 +104,7 @@ describe('the course-file journey: upload, changes requested, new version, appro
     const doc = st().documents.find((d) => d.branch === 'CSE' && d.state === 'submitted')!;
     expect(st().reviewDocument(doc.id, 'approve').ok).toBe(false); // another department's document
     as('u-hod.cse');
-    const inst = st().documents.find((d) => d.branch === 'College' && d.state === 'submitted')!;
+    const inst = st().documents.find((d) => d.branch === 'College' && d.state === 'submitted' && d.createdBy !== 'u-iqac')!;
     expect(st().reviewDocument(inst.id, 'approve').ok).toBe(false); // institute files are reviewed by IQAC
     as('u-library');
     expect(st().reviewDocument(inst.id, 'approve').ok).toBe(false);

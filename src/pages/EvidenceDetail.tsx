@@ -7,7 +7,7 @@ import { Btn, Callout, Card, Chip, Select, cn, td, th } from '../components/ui';
 import { can, denyReason } from '../lib/access';
 import { addDays, daysUntil, eligibleAssignees, isoDate } from '../lib/activity';
 import { loadBlob, saveToDisk } from '../lib/docblobs';
-import { ACTION_LABEL, ACTION_PERMISSION, NEEDS_REASON, availableActions, type FlowAction } from '../lib/docflow';
+import { ACTION_LABEL, ACTION_PERMISSION, NEEDS_REASON, availableActions, selfReviewWhy, type FlowAction } from '../lib/docflow';
 import { ACCEPTED_EXTENSIONS, MAX_FILE_BYTES, branchOfFile, currentVersion, extOf, fileTarget, fmtDate, formatBytes, standardName, yearsLabel } from '../lib/docs';
 import { ago } from '../lib/inbox';
 import { offsetName } from '../lib/model';
@@ -115,7 +115,9 @@ export default function FileDetail() {
   const canAssign = can(actor, 'doc.assign', { branch: owner });
   const canReview = can(actor, 'doc.review', target);
   const verifyWhy = denyReason(actor, 'doc.verify', target);
-  const waiting = mine.filter((d) => !d.deleted && (d.state === 'submitted' || d.state === 'in_review' || d.state === 'approved')).length;
+  const waitingAll = mine.filter((d) => !d.deleted && (d.state === 'submitted' || d.state === 'in_review' || d.state === 'approved'));
+  const waiting = waitingAll.length;
+  const verifiable = waitingAll.filter((d) => !selfReviewWhy('verify', d.createdBy, actor.userId)).length;
   const fileRequests = requests.filter((r) => r.status === 'open' && r.fileId === f.id && r.branch === owner);
 
   const [years, setYears] = useState<number[]>([1, 2, 3]);
@@ -231,9 +233,9 @@ export default function FileDetail() {
             <textarea aria-label="Note" rows={2} value={f.note} disabled={!canAssign && !canReview} onChange={(e) => patchFile((x) => { x.note = e.target.value; })} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm font-normal focus:border-sky focus:outline-none focus:ring-1 focus:ring-sky disabled:bg-slate-50" />
           </label>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Btn variant="outline" disabled={!!verifyWhy || waiting === 0} title={verifyWhy ?? (waiting === 0 ? 'Nothing is waiting for verification' : undefined)}
+            <Btn variant="outline" disabled={!!verifyWhy || verifiable === 0} title={verifyWhy ?? (waiting === 0 ? 'Nothing is waiting for verification' : verifiable === 0 ? 'You uploaded these documents, so someone else has to verify them' : undefined)}
               onClick={() => { const r = verifyFile(f.id, branch); notify(r.ok ? `${f.id} verified.` : r.message); }}>
-              <ShieldCheck size={14} aria-hidden /> Verify {waiting > 0 ? `${waiting} waiting` : 'all'}
+              <ShieldCheck size={14} aria-hidden /> Verify {verifiable > 0 ? `${verifiable} waiting` : 'all'}
             </Btn>
             {verifyWhy && <span className="text-xs text-slate-500">{verifyWhy}</span>}
           </div>
@@ -369,7 +371,7 @@ export default function FileDetail() {
                   const t = docTarget(d);
                   const delWhy = denyReason(actor, 'doc.delete', t);
                   const verWhy = denyReason(actor, 'doc.version', t);
-                  const steps = availableActions(d.state).filter((a) => !denyReason(actor, ACTION_PERMISSION[a], t) && !(a === 'resubmit' && d.createdBy !== actor.userId && actor.role !== 'iqac'));
+                  const steps = availableActions(d.state).filter((a) => !denyReason(actor, ACTION_PERMISSION[a], t) && !(a === 'resubmit' && d.createdBy !== actor.userId && actor.role !== 'iqac') && !selfReviewWhy(a, d.createdBy, actor.userId));
                   const thread = comments.filter((c) => c.docId === d.id).sort((a, b) => a.at.localeCompare(b.at));
                   const canTalk = can(actor, 'doc.comment', t);
                   return (

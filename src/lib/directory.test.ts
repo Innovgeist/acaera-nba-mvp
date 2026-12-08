@@ -20,7 +20,7 @@ describe('seeded directory', () => {
     expect(roles.filter((x) => x === 'hod')).toHaveLength(BRANCHES.length);
     expect(roles.filter((x) => x === 'faculty')).toHaveLength(BRANCHES.reduce((n, b) => n + b.professors.length, 0));
     expect(new Set(seeded.map((u) => u.email)).size).toBe(seeded.length);
-    for (const u of seeded) { expect(u.email.endsWith('.example')).toBe(true); expect(u.status).toBe('active'); expect(u.pw).toBeDefined(); }
+    for (const u of seeded) { expect(u.email.endsWith('@demo.acaera.in')).toBe(true); expect(u.status).toBe('active'); expect(u.pw).toBeDefined(); }
   });
   it('shows no real names or student data', () => {
     for (const u of seeded) expect(u.displayName).toMatch(/^(Director|Dean|IQAC Coordinator|Registrar|Training and Placement officer|Librarian|Accounts officer|External consultant|Head of Department, [A-Z]+|Professor F-\d+)$/);
@@ -38,12 +38,12 @@ describe('sign-in', () => {
     expect(st().audit.map((e) => e.action)).toContain('auth.login');
   });
   it('is case and space tolerant on the email but not on the password', async () => {
-    expect((await st().login('  IQAC@Demo-College.example ', DEMO_PASSWORD)).ok).toBe(true);
+    expect((await st().login('  IQAC@Demo.Acaera.IN ', DEMO_PASSWORD)).ok).toBe(true);
     st().signOut();
     expect((await st().login(emailOf('iqac'), DEMO_PASSWORD.toLowerCase())).ok).toBe(false);
   });
   it('gives the same message for an unknown email and a wrong password', async () => {
-    const a = await st().login('nobody@demo-college.example', 'whatever1');
+    const a = await st().login('nobody@demo.acaera.in', 'whatever1');
     const b = await st().login(emailOf('dean'), 'wrong-pass1');
     expect(a.ok || b.ok).toBe(false);
     if (!a.ok && !b.ok) expect(a.message).toBe(b.message);
@@ -78,24 +78,24 @@ describe('invitations and administration', () => {
   beforeEach(async () => { reset(); await st().login(emailOf('iqac'), DEMO_PASSWORD); });
 
   it('invites, activates with the code, then signs in with the new password', async () => {
-    const inv = st().inviteUser({ email: 'new.prof@demo-college.example', displayName: 'Professor F-099', role: 'faculty', branch: 'CSE', person: 'F-099' });
+    const inv = st().inviteUser({ email: 'new.prof@demo.acaera.in', displayName: 'Professor F-099', role: 'faculty', branch: 'CSE', person: 'F-099' });
     expect(inv.ok).toBe(true);
     if (!inv.ok) return;
     expect(inv.user.status).toBe('invited');
     expect(inv.user.inviteCode).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
     st().signOut();
 
-    const early = await st().login('new.prof@demo-college.example', 'Anything123');
+    const early = await st().login('new.prof@demo.acaera.in', 'Anything123');
     expect(early.ok).toBe(false);
     if (!early.ok) expect(early.reason).toBe('invited');
 
-    expect((await st().activate('new.prof@demo-college.example', 'WRNG-CODE', 'Newpass2026')).ok).toBe(false);
-    expect((await st().activate('new.prof@demo-college.example', inv.user.inviteCode!, 'short')).ok).toBe(false);
-    expect((await st().activate('new.prof@demo-college.example', inv.user.inviteCode!.toLowerCase(), 'Newpass2026')).ok).toBe(true);
-    expect((await st().login('new.prof@demo-college.example', 'Newpass2026')).ok).toBe(true);
+    expect((await st().activate('new.prof@demo.acaera.in', 'WRNG-CODE', 'Newpass2026')).ok).toBe(false);
+    expect((await st().activate('new.prof@demo.acaera.in', inv.user.inviteCode!, 'short')).ok).toBe(false);
+    expect((await st().activate('new.prof@demo.acaera.in', inv.user.inviteCode!.toLowerCase(), 'Newpass2026')).ok).toBe(true);
+    expect((await st().login('new.prof@demo.acaera.in', 'Newpass2026')).ok).toBe(true);
     expect(st().session).toMatchObject({ role: 'faculty', person: 'F-099', branch: 'CSE' });
     expect(st().users.find((u) => u.id === inv.user.id)?.inviteCode).toBeUndefined();
-    expect((await st().activate('new.prof@demo-college.example', inv.user.inviteCode!, 'Another2026')).ok).toBe(false);
+    expect((await st().activate('new.prof@demo.acaera.in', inv.user.inviteCode!, 'Another2026')).ok).toBe(false);
   });
   it('rejects bad invitations', () => {
     expect(st().inviteUser({ email: 'not-an-email', displayName: 'x', role: 'dean' }).ok).toBe(false);
@@ -115,6 +115,9 @@ describe('invitations and administration', () => {
     expect(st().changeUserRole('u-iqac', { role: 'dean' }).ok).toBe(false);
   });
   it('changes a role and records the change in the audit trail', () => {
+    expect(st().changeUserRole('u-f014', { role: 'hod', branch: 'CSE' }).ok).toBe(false); // CSE already has a Head of Department
+    expect(st().changeUserRole('u-f014', { role: 'hod', branch: 'CSE' }).ok).toBe(false);
+    expect(st().setUserStatus('u-hod.cse', 'suspended').ok).toBe(true);
     expect(st().changeUserRole('u-f014', { role: 'hod', branch: 'CSE' }).ok).toBe(true);
     expect(st().users.find((u) => u.id === 'u-f014')).toMatchObject({ role: 'hod', branch: 'CSE', person: undefined });
     const last = st().audit[st().audit.length - 1];

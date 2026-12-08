@@ -2,7 +2,7 @@ import { Check, Copy, Download, KeyRound, Lock, ShieldCheck, Upload, UserPlus } 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Btn, Callout, Card, Chip, EmptyState, Field, PageHeader, RealityTag, SampleChip, Select, Tabs, TextInput, cn, td, th } from '../components/ui';
-import { BRANCHES } from '../data/branches';
+import { BRANCHES, branchData } from '../data/branches';
 import { ACTIONS, PERMISSIONS, scopeOf, type Scope } from '../lib/access';
 import { ROLES, roleById } from '../lib/modules';
 import { OFFICE_ROLES, isOffice } from '../lib/offices';
@@ -100,7 +100,46 @@ function UsersTab({ canManage }: { canManage: boolean }) {
   );
 }
 
+/** Which of the department's courses belong to this professor. Ticking a course moves it here; unticking hands it back to its sample owner. */
+function CourseEditor({ u }: { u: User }) {
+  const branch = u.branch as BranchId;
+  const courses = useStore((s) => (branch === s.branch ? s.data : s.stash[branch]).courses);
+  const owners = useStore((s) => s.courseOwners);
+  const [err, setErr] = useState('');
+  const sample = useMemo(() => branchData(branch).courses, [branch]);
+  const sampleOwner = (code: string) => sample.find((c) => c.code === code)?.faculty.replace('Faculty ', '');
+  const mine = courses.filter((c) => c.faculty === `Faculty ${u.person}`).length;
+  const toggle = (code: string, on: boolean) => {
+    const r = useStore.getState().assignCourse(branch, code, on ? (u.person ?? null) : null);
+    setErr(r.ok ? '' : r.message ?? 'That did not work.');
+  };
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-slate-700"><strong>{u.person}</strong> in {branch} has {mine} course{mine === 1 ? '' : 's'}. Tick a course to give it to this professor.</p>
+      <ul className="grid gap-1 sm:grid-cols-2">
+        {courses.map((c) => {
+          const owner = c.faculty.replace('Faculty ', '');
+          const own = owner === u.person;
+          const canUntick = own && owners[`${branch}|${c.code}`] === u.person;
+          return (
+            <li key={c.code}>
+              <label className={cn('flex items-center gap-2 rounded px-2 py-1 text-xs', own ? 'bg-emerald-50' : 'hover:bg-slate-100')}>
+                <input type="checkbox" checked={own} disabled={own && !canUntick} onChange={(e) => toggle(c.code, e.target.checked)} aria-label={`${c.code} ${c.title}`} />
+                <span className="font-semibold text-navy">{c.code}</span> <span className="text-slate-700">{c.title}</span>
+                <span className="ml-auto text-slate-500">{own ? (canUntick ? `was ${sampleOwner(c.code)}` : 'sample owner') : `with ${owner}`}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      {err && <p role="alert" className="text-xs font-semibold text-red-700">{err}</p>}
+    </div>
+  );
+}
+
 function UserRows({ u, isMe, canManage, editing, onEdit, onStatus, onReissue }: { u: User; isMe: boolean; canManage: boolean; editing: boolean; onEdit: (on: boolean) => void; onStatus: (s: UserStatus) => void; onReissue: () => void }) {
+  const [courses, setCourses] = useState(false);
+  const hasCourses = u.role === 'faculty' && !!u.branch && !!u.person && u.status !== 'suspended';
   return (
     <>
       <tr>
@@ -117,11 +156,13 @@ function UserRows({ u, isMe, canManage, editing, onEdit, onStatus, onReissue }: 
               {u.status === 'active' && <Btn size="sm" variant="outline" disabled={isMe} title={isMe ? 'You cannot suspend your own account' : undefined} onClick={() => onStatus('suspended')}>Suspend</Btn>}
               {u.status === 'suspended' && <Btn size="sm" variant="outline" onClick={() => onStatus('active')}>Reactivate</Btn>}
               {u.status === 'invited' && <Btn size="sm" variant="outline" onClick={onReissue}><KeyRound size={12} aria-hidden /> New code</Btn>}
+              {hasCourses && <Btn size="sm" variant="ghost" onClick={() => setCourses(!courses)} aria-expanded={courses}>{courses ? 'Hide courses' : 'Courses'}</Btn>}
               <Btn size="sm" variant="ghost" onClick={() => onEdit(!editing)}>{editing ? 'Close' : 'Change role'}</Btn>
             </span>
           </td>
         )}
       </tr>
+      {courses && hasCourses && canManage && <tr><td colSpan={5} className="border-t border-slate-100 bg-slate-50 px-3 py-3"><CourseEditor u={u} /></td></tr>}
       {editing && canManage && <tr><td colSpan={5} className="border-t border-slate-100 bg-slate-50 px-3 py-3"><RoleEditor u={u} onDone={() => onEdit(false)} /></td></tr>}
     </>
   );
@@ -189,7 +230,7 @@ function InviteForm() {
   return (
     <Card title="Invite someone" right={<span className="text-xs text-slate-500">No email is sent in the demo. You get a one-time code to hand over.</span>}>
       <div className="flex flex-wrap items-end gap-3">
-        <Field label="Email"><TextInput type="email" ariaLabel="Email" value={email} onChange={setEmail} placeholder="name@college.example" className="w-56" autoComplete="off" /></Field>
+        <Field label="Email"><TextInput type="email" ariaLabel="Email" value={email} onChange={setEmail} placeholder="name@demo.acaera.in" className="w-56" autoComplete="off" /></Field>
         <Field label="Display name" hint="A role title or a pseudonym ID."><TextInput ariaLabel="Display name" value={name} onChange={setName} placeholder="Professor F-031" className="w-48" /></Field>
         <RoleFields {...{ role, branch, person, setRole, setBranch, setPerson }} />
         <Btn onClick={submit}><UserPlus size={14} aria-hidden /> Send invitation</Btn>

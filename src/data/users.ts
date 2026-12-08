@@ -4,7 +4,7 @@ import { BRANCHES } from './branches';
 
 /** Every seeded demo account uses this password. It is shown on the sign-in page on purpose: this is a demo workspace. */
 export const DEMO_PASSWORD = 'Acaera@2026';
-export const EMAIL_DOMAIN = 'demo-college.example';
+export const EMAIL_DOMAIN = 'demo.acaera.in';
 
 interface SeedUser { local: string; displayName: string; role: RoleId; branch?: BranchId; person?: string }
 
@@ -54,11 +54,14 @@ export async function seedExtras(now: Date = new Date()): Promise<{ users: User[
 
 /** Build the starting directory. Passwords are hashed here, so this is async and runs once per browser. */
 export async function seedUsers(): Promise<User[]> {
-  const at = new Date().toISOString();
+  const now = Date.now();
+  const at = new Date(now).toISOString();
   return Promise.all(
-    seedList().map(async (s): Promise<User> => ({
+    seedList().map(async (s, i): Promise<User> => ({
       id: `u-${s.local}`, email: emailOf(s.local), displayName: s.displayName, role: s.role, branch: s.branch, person: s.person,
       status: 'active', pw: await hashPassword(DEMO_PASSWORD), createdBy: 'system', createdAt: at,
+      // Sample history: every account has signed in some hours or days ago (2 to about 140 hours), never in the future.
+      lastSignIn: new Date(now - (2 + ((i * 37) % 139)) * 3_600_000).toISOString(),
     })),
   );
 }

@@ -169,7 +169,7 @@ export default function SignIn() {
           ) : tab === 'in' ? (
             <form onSubmit={submitSignIn} className="mt-5 space-y-4" noValidate>
               <Field label="Email">
-                <TextInput ariaLabel="Email" type="email" autoComplete="username" value={email} onChange={setEmail} placeholder="name@demo-college.example" className="!py-2" />
+                <TextInput ariaLabel="Email" type="email" autoComplete="username" value={email} onChange={setEmail} placeholder="name@demo.acaera.in" className="!py-2" />
               </Field>
               <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
               {error && <Callout tone="bad">{error}</Callout>}

@@ -107,7 +107,7 @@ export const auditGroupOf = (action: string): string => AUDIT_GROUPS.find((g) =>
 
 const WORDS: Record<string, string> = {
   'auth.login': 'Signed in', 'auth.login_failed': 'Failed sign-in', 'auth.activate': 'Activated account', 'auth.switch_user': 'Switched user (demo shortcut)',
-  'user.invite': 'Invited a user', 'user.suspend': 'Suspended a user', 'user.reactivate': 'Reactivated a user', 'user.role_change': 'Changed a role', 'user.reinvite': 'Issued a new invitation code',
+  'user.invite': 'Invited a user', 'user.suspend': 'Suspended a user', 'user.reactivate': 'Reactivated a user', 'user.role_change': 'Changed a role', 'user.reinvite': 'Issued a new invitation code', 'user.assign_course': 'Assigned a course',
   'doc.upload': 'Uploaded a document', 'doc.version': 'Uploaded a new version', 'doc.delete': 'Deleted a document', 'doc.restore': 'Restored a document', 'doc.outdated': 'Flagged as outdated',
   'doc.start_review': 'Started a review', 'doc.approve': 'Approved a document', 'doc.request_changes': 'Asked for changes', 'doc.resubmit': 'Resubmitted a document', 'doc.verify': 'Verified a document', 'doc.submit': 'Submitted a document', 'doc.comment': 'Commented',
   'request.create': 'Asked for a document', 'request.cancel': 'Cancelled a request', 'request.fulfilled': 'Request fulfilled', 'reminder.send': 'Sent a reminder',

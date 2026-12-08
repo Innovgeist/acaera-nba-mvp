@@ -7,6 +7,7 @@ import { BRANCHES } from '../data/branches';
 import { ago } from '../lib/inbox';
 import { useInbox } from '../lib/useInbox';
 import { countBy, useTasks } from '../lib/tasks';
+import { isReadOnlyRole } from '../lib/access';
 import { NO_WHAT_IF } from '../lib/model';
 import { Btn, Callout, Chip, PageHeader, PageLoader, RealityTag, SampleChip, Select, Tabs, cn } from './ui';
 import { NAV_DELAY_MS, SWITCH_USER_ENABLED } from '../lib/config';
@@ -248,11 +249,13 @@ function EligibilityStrip() {
 
 function PendingLink() {
   const { mine } = useTasks();
+  const role = useStore((st) => st.role);
   const c = countBy(mine);
+  const watching = isReadOnlyRole(role); // read-only roles oversee these items; the count would read like their own to-do list
   return (
     <NavLink to="/pending" className={({ isActive }) => cn('flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky', isActive ? 'bg-navy-50 text-navy' : 'text-navy hover:bg-slate-100')}>
-      <ListChecks size={16} aria-hidden /> Pending actions
-      {c.overdue > 0 && <span className="ml-auto rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white" title={`${c.overdue} overdue`}>{c.overdue}</span>}
+      <ListChecks size={16} aria-hidden /> {watching ? 'Pending (overview)' : 'Pending actions'}
+      {!watching && c.overdue > 0 && <span className="ml-auto rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white" title={`${c.overdue} overdue`}>{c.overdue}</span>}
     </NavLink>
   );
 }

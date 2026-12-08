@@ -151,8 +151,11 @@ describe('upload checks', () => {
 
 describe('versions, recycle bin and outdated', () => {
   beforeEach(async () => { await fresh(); as('u-iqac'); });
+  // The department head uploads; the IQAC Coordinator (who may not review their own uploads) verifies.
   const first = async () => {
+    as('u-hod.cse');
     const r = await st().uploadDocuments({ fileId: 'P.2', branch: 'CSE', years: [1, 2, 3], files: [pdf('policy.pdf', 'v1')] });
+    as('u-iqac');
     if (!r.ok) throw new Error(r.message);
     return r.added[0];
   };

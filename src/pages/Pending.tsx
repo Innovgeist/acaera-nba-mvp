@@ -1,7 +1,8 @@
 import { BellRing, ExternalLink, ListChecks } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Btn, Card, Chip, EmptyState, PageHeader, RealityTag, SampleChip, Select, Tabs, cn, td, th } from '../components/ui';
+import { isReadOnlyRole } from '../lib/access';
+import { Btn, Callout, Card, Chip, EmptyState, PageHeader, RealityTag, SampleChip, Select, Tabs, cn, td, th } from '../components/ui';
 import { BRANCHES } from '../data/branches';
 import { roleById } from '../lib/modules';
 import { isOffice } from '../lib/offices';
@@ -80,6 +81,8 @@ export default function Pending() {
         description={`Every item shows who it is waiting on and when it was due. ${r.switchBranch ? 'Use Notify to nudge the person. ' : ''}Notify sends an in-app reminder to that person's bell (no email is sent in the prototype).`}
         tags={<><RealityTag tag="CONCEPT" /><SampleChip /></>}
       />
+
+      {isReadOnlyRole(role) && <Callout tone="info">This is an overview. Your role is read-only, so none of these items is yours to do. The person each item is waiting on is shown beside it.</Callout>}
 
       {role === 'faculty' && (
         <Tabs

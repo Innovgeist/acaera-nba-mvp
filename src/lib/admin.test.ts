@@ -129,7 +129,7 @@ describe('export, import and reset in the store', () => {
     st().switchUser('u-iqac');
     const up = await st().uploadDocuments({ fileId: 'P.1', branch: 'CSE', years: [1], files: [pdf('roundtrip.pdf')] });
     expect(up.ok).toBe(true);
-    st().inviteUser({ email: 'new.person@demo-college.example', displayName: 'New person', role: 'tnp' });
+    st().inviteUser({ email: 'new.person@demo.acaera.in', displayName: 'New person', role: 'tnp' });
     const out = await st().exportDemo();
     expect(out.ok).toBe(true);
     if (!out.ok) return;
@@ -138,12 +138,12 @@ describe('export, import and reset in the store', () => {
     expect(sent.blobs[0].b64.length).toBeGreaterThan(10);
 
     await st().resetDemo(); // wipes the upload
-    expect(st().users.some((u) => u.email === 'new.person@demo-college.example')).toBe(false);
+    expect(st().users.some((u) => u.email === 'new.person@demo.acaera.in')).toBe(false);
     st().switchUser('u-iqac');
     const back = await st().importDemo(out.text);
     expect(back.ok).toBe(true);
     expect(st().session).toBeNull();
-    expect(st().users.some((u) => u.email === 'new.person@demo-college.example' && u.status === 'invited')).toBe(true);
+    expect(st().users.some((u) => u.email === 'new.person@demo.acaera.in' && u.status === 'invited')).toBe(true);
     const doc = st().documents.find((d) => d.versions.some((v) => v.filename === 'roundtrip.pdf'))!;
     expect(doc).toBeDefined();
     const stored = await blobGet(doc.versions[doc.versions.length - 1].id);
@@ -160,5 +160,70 @@ describe('export, import and reset in the store', () => {
     expect(await st().importDemo('{"app":"other"}')).toMatchObject({ ok: false });
     expect(st().documents).toHaveLength(n);
     expect(st().session).not.toBeNull();
+  }, 60_000);
+});
+
+describe('review rules and department rules', () => {
+  const fresh = async () => {
+    await st().resetDemo();
+    useStore.setState({ ready: true, branch: 'CSE', data: branchData('CSE'), stash: Object.fromEntries(BRANCHES.map((b) => [b.id, branchData(b.id)])) as Record<BranchId, DataState> });
+  };
+
+  it('stops anyone, the IQAC Coordinator included, from reviewing their own upload', async () => {
+    await fresh();
+    st().switchUser('u-iqac');
+    const fid = st().data.files.find((f) => f.status === 'not_started' && f.scope === 'Program')!.id; // nobody else has uploaded to it
+    const up = await st().uploadDocuments({ fileId: fid, branch: 'CSE', years: [1], files: [pdf('own-policy.pdf')] });
+    expect(up.ok).toBe(true);
+    const id = (up as { added: { id: string }[] }).added[0].id;
+    expect(st().verifyFile(fid, 'CSE')).toMatchObject({ ok: false, message: expect.stringMatching(/someone else/) });
+    expect(st().reviewDocument(id, 'approve')).toMatchObject({ ok: false, message: expect.stringMatching(/someone else/) });
+    expect(st().documents.find((d) => d.id === id)!.state).toBe('submitted');
+    st().switchUser('u-hod.cse'); // a different person can
+    expect(st().reviewDocument(id, 'approve')).toEqual({ ok: true });
+  }, 60_000);
+
+  it('allows one Head of Department per department until the first is suspended', async () => {
+    await fresh();
+    st().switchUser('u-iqac');
+    const second = st().inviteUser({ email: 'deputy@demo.acaera.in', displayName: 'Head of Department, CSE (deputy)', role: 'hod', branch: 'CSE' });
+    expect(second).toMatchObject({ ok: false, message: expect.stringMatching(/already has a Head of Department/) });
+    expect(st().setUserStatus('u-hod.cse', 'suspended').ok).toBe(true);
+    const ok = st().inviteUser({ email: 'deputy@demo.acaera.in', displayName: 'Head of Department, CSE (acting)', role: 'hod', branch: 'CSE' });
+    expect(ok.ok).toBe(true);
+    expect(st().setUserStatus('u-hod.cse', 'active')).toMatchObject({ ok: false }); // cannot bring the old one back beside the new one
+    expect(st().inviteUser({ email: 'hod2@demo.acaera.in', displayName: 'Head of Department, IT', role: 'hod', branch: 'IT' })).toMatchObject({ ok: false }); // IT has its own
+  }, 60_000);
+
+  it('gives courses to a professor, keeps them through a data reset, and clears them on a demo reset', async () => {
+    await fresh();
+    st().switchUser('u-iqac');
+    const inv = st().inviteUser({ email: 'new.prof2@demo.acaera.in', displayName: 'Professor F-088', role: 'faculty', branch: 'CSE', person: 'F-088' });
+    expect(inv.ok).toBe(true);
+    const code = st().data.courses[0].code;
+    expect(st().assignCourse('CSE', code, 'F-088')).toEqual({ ok: true });
+    expect(st().data.courses.find((c) => c.code === code)!.faculty).toBe('Faculty F-088');
+    expect(st().assignCourse('CSE', code, 'F-999').ok).toBe(false); // not a professor with an account here
+    expect(st().assignCourse('CSE', 'NOPE', 'F-088').ok).toBe(false);
+    st().resetData();
+    expect(st().data.courses.find((c) => c.code === code)!.faculty).toBe('Faculty F-088');
+    expect(st().assignCourse('CSE', code, null)).toEqual({ ok: true }); // hand it back
+    expect(st().data.courses.find((c) => c.code === code)!.faculty).toBe(branchData('CSE').courses.find((c) => c.code === code)!.faculty);
+    st().switchUser('u-f014');
+    expect(st().assignCourse('CSE', code, 'F-088').ok).toBe(false); // only IQAC
+    await st().resetDemo();
+    expect(st().courseOwners).toEqual({});
+  }, 60_000);
+
+  it('treats Director, Dean and the Consultant as read-only roles', async () => {
+    const { isReadOnlyRole } = await import('./access');
+    for (const r of ['director', 'dean', 'consultant'] as const) expect(isReadOnlyRole(r)).toBe(true);
+    for (const r of ['iqac', 'hod', 'faculty', 'library', 'registrar'] as const) expect(isReadOnlyRole(r)).toBe(false);
+  });
+
+  it('seeds a recent sign-in for every active account, never in the future', async () => {
+    const users = await seedUsers();
+    const now = Date.now();
+    expect(users.every((u) => !!u.lastSignIn && Date.parse(u.lastSignIn) < now && now - Date.parse(u.lastSignIn) < 8 * 86_400_000)).toBe(true);
   }, 60_000);
 });

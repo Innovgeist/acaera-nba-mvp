@@ -62,6 +62,13 @@ export function reviewerRole(state: DocState, scope: 'Institute' | 'Program'): '
   return state === 'approved' ? 'iqac' : 'hod';
 }
 
+/** Review steps that someone other than the uploader must take. Resubmitting is the owner's own step. */
+export const REVIEW_ACTIONS: FlowAction[] = ['start_review', 'approve', 'request_changes', 'verify'];
+
+/** The reason a person may not review a document they uploaded themselves, or null. Applies to every role, the IQAC Coordinator included. */
+export const selfReviewWhy = (action: FlowAction, uploaderId: string | undefined, actorId: string | undefined): string | null =>
+  REVIEW_ACTIONS.includes(action) && !!actorId && uploaderId === actorId ? 'You uploaded this document, so someone else has to review it.' : null;
+
 /** A sentence for the thread and the notifications. */
 export function describe(action: FlowAction, who: string, file: string): string {
   switch (action) {

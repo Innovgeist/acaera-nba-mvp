@@ -1,6 +1,6 @@
 # Plan: user management and document upload (frontend only, demo grade)
 
-Status: decisions made (Dec 2026): IndexedDB yes; email + password; four separate office roles; pseudonymous IDs with fictional emails; real files allowed with a warning; marks CSV in phase F; go-ahead for M15 and the M11 upgrade. Phase A (foundation) BUILT. Phases B to E not started. Where this plan says "one-time codes for invited users" the same applies, and seeded demo accounts share one demo password.
+Status: decisions made (Dec 2026): IndexedDB yes; email + password; four separate office roles; pseudonymous IDs with fictional emails; real files allowed with a warning; marks CSV in phase F; go-ahead for M15 and the M11 upgrade. Phases A (foundation), B (documents) and C (review workflow, requests, inbox, bell, seeded demo activity) BUILT and browser-verified. Phases D built (admin screens, audit, export/import, reset); E built (visit pack, course checklist, journey-based demo guide). Where this plan says "one-time codes for invited users" the same applies, and seeded demo accounts share one demo password.
 
 ## 1. Goal
 A demo in which each stakeholder can really do their part of NBA preparation inside the browser: sign in as themselves, upload real files, review each other's work, assign and chase, and see the dashboard react. No backend. The audience should not be able to tell it is frontend-only until they reload on another machine.

@@ -5,6 +5,8 @@ import { ScoreRing } from '../components/blocks';
 import { STATUS_LABEL, STATUS_TONE } from '../components/Drawer';
 import { Btn, Card, Chip, EmptyState, GradeChip, PageHeader, ProgressBar, RealityTag, SampleChip, Tabs, fmt1 } from '../components/ui';
 import { BRANCHES } from '../data/branches';
+import { fileLink } from '../lib/activity';
+import { STATE_WORD, courseChecklist, type ItemState } from '../lib/checklist';
 import { courseResults, deriveModel } from '../lib/model';
 import { roleById } from '../lib/modules';
 import { isOffice, ownsFile } from '../lib/offices';
@@ -166,10 +168,15 @@ function Hod() {
   );
 }
 
+const CHECK_TONE: Record<ItemState, 'amber' | 'sky' | 'red' | 'green'> = { todo: 'amber', review: 'sky', changes: 'red', done: 'green' };
+
 /** Professor: pick a course, see what is pending in it. */
 function FacultyHome() {
   const data = useStore((s) => s.data);
   const person = useStore((s) => s.session?.person);
+  const userId = useStore((s) => s.session?.userId);
+  const branch = useStore((s) => s.session?.branch ?? s.branch);
+  const documents = useStore((s) => s.documents);
   const { mine } = useTasks();
   const mineCourses = data.courses.filter((c) => c.faculty === `Faculty ${person}`);
   const res = courseResults(data);
@@ -189,6 +196,18 @@ function FacultyHome() {
               <Chip tone={r.completeness.complete ? 'green' : 'amber'}>{r.completeness.complete ? 'Ready for attainment' : 'Sheet incomplete (draft)'}</Chip>
               {r.completeness.complete && <Chip tone={below === 0 ? 'green' : 'amber'}>{below === 0 ? 'All COs met' : `${below} CO below target`}</Chip>}
             </div>
+            <p className="mb-1 text-xs font-semibold text-slate-600">Course file checklist</p>
+            <ul className="mb-4 divide-y divide-slate-100 rounded-md border border-slate-200 text-sm" aria-label={`Course file checklist for ${c.code}`}>
+              {courseChecklist(documents, userId, branch, r.completeness.complete).map((i) => (
+                <li key={i.fileId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <span className="min-w-0"><span className="font-medium text-slate-900"><span className="text-sky-700">{i.fileId}</span> {i.label}</span><span className="block text-xs text-slate-600">{i.why}{i.sheetOk !== undefined && <> Course sheet: {i.sheetOk ? 'complete' : 'incomplete'}.</>}</span></span>
+                  <span className="flex items-center gap-2">
+                    <Chip tone={CHECK_TONE[i.state]}>{STATE_WORD[i.state]}{i.mine > 0 ? ` (${i.mine})` : ''}</Chip>
+                    <Link to={fileLink(i.fileId)} className="text-xs font-semibold text-sky-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky">{i.state === 'todo' ? 'Upload' : 'Open'}</Link>
+                  </span>
+                </li>
+              ))}
+            </ul>
             <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Pending in this course ({items.length})</p>
             {items.length === 0 ? <EmptyState title="Nothing pending" hint="This course is up to date." /> : (
               <ul className="divide-y divide-slate-100 text-sm">

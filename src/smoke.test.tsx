@@ -8,7 +8,7 @@ import { useStore } from './store';
 import type { BranchId, RoleId } from './types';
 
 /** Every page a role may open, in the order the menu shows them. */
-const PATHS = ['/home', '/pending', '/guide', '/', '/setup', '/eligibility', '/attainment', '/performance', '/faculty', '/evidence', '/export', ...MODULES.filter((m) => !m.built).map((m) => `/planned/${m.id}`)];
+const PATHS = ['/home', '/pending', '/inbox', '/admin', '/guide', '/', '/setup', '/eligibility', '/attainment', '/performance', '/faculty', '/evidence', '/export', ...MODULES.filter((m) => !m.built).map((m) => `/planned/${m.id}`)];
 
 function render(path: string): string {
   // Server rendering reads zustand's "initial" snapshot, so copy the live signed-in state into it first.
@@ -37,6 +37,18 @@ describe('every page renders for every role', () => {
         const html = render(p);
         expect(html.length).toBeGreaterThan(500);
         expect(html).toContain('Acaera');
+        expect(html).not.toMatch(/Unknown module|undefined|NaN|\[object Object\]/);
+      });
+    }
+  }
+
+  for (const r of ROLES.filter((x) => canOpen(x.id, '/evidence'))) {
+    const branch: BranchId = r.id === 'hod' ? 'ECE' : 'CSE';
+    for (const q of ['?s=S11.2&f=I.8', '?s=S11.2&f=P.14', '?s=S11.5']) {
+      it(`${r.id} opens the evidence vault screen ${q}`, () => {
+        signInAs(r.id, branch);
+        const html = render(`/evidence${q}`);
+        expect(html).toContain(q.includes('S11.5') ? 'Year grid' : 'Upload documents');
         expect(html).not.toMatch(/Unknown module|undefined|NaN|\[object Object\]/);
       });
     }

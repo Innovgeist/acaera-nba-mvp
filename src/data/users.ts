@@ -1,5 +1,5 @@
 import { hashPassword } from '../lib/crypto';
-import type { BranchId, RoleId, User } from '../types';
+import type { AuditEvent, BranchId, RoleId, User } from '../types';
 import { BRANCHES } from './branches';
 
 /** Every seeded demo account uses this password. It is shown on the sign-in page on purpose: this is a demo workspace. */
@@ -28,6 +28,29 @@ export function seedList(): SeedUser[] {
 }
 
 export const emailOf = (local: string): string => `${local}@${EMAIL_DOMAIN}`;
+
+/**
+ * Extra accounts that show the lifecycle on the Users screen: two invitations waiting to be activated and one suspended account.
+ * They are not signed in as, and not listed on the sign-in page. Returns the users and the audit events that explain them.
+ */
+export async function seedExtras(now: Date = new Date()): Promise<{ users: User[]; audit: AuditEvent[] }> {
+  const ago = (days: number, hour: number): string => { const d = new Date(now); d.setDate(d.getDate() - days); d.setHours(hour, 0, 0, 0); return d.toISOString(); };
+  const base = { createdBy: 'u-iqac' };
+  const users: User[] = [
+    { ...base, id: 'u-f031', email: emailOf('f031'), displayName: 'Professor F-031', role: 'faculty', branch: 'CSE', person: 'F-031', status: 'invited', inviteCode: 'MENT-4K7Q', createdAt: ago(2, 11) },
+    { ...base, id: 'u-library.asst', email: emailOf('library.asst'), displayName: 'Assistant Librarian', role: 'library', status: 'invited', inviteCode: 'LIBR-9H2M', createdAt: ago(1, 15) },
+    { ...base, id: 'u-accounts.former', email: emailOf('accounts.former'), displayName: 'Accounts officer (former)', role: 'accounts', status: 'suspended', pw: await hashPassword(DEMO_PASSWORD), createdAt: ago(40, 10), lastSignIn: ago(21, 16) },
+  ];
+  const ev = (n: number, at: string, action: string, u: User, detail?: string): AuditEvent => ({
+    id: `e-seed-x${n}`, at, actorId: 'u-iqac', actorLabel: `IQAC Coordinator (${emailOf('iqac')})`, action, target: u.email, detail,
+  });
+  const audit = [
+    ev(1, ago(21, 17), 'user.suspend', users[2]),
+    ev(2, users[0].createdAt, 'user.invite', users[0], 'role faculty'),
+    ev(3, users[1].createdAt, 'user.invite', users[1], 'role library'),
+  ];
+  return { users, audit };
+}
 
 /** Build the starting directory. Passwords are hashed here, so this is async and runs once per browser. */
 export async function seedUsers(): Promise<User[]> {

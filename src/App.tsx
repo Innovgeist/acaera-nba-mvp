@@ -16,6 +16,8 @@ import Planned from './pages/Planned';
 import Setup from './pages/Setup';
 import SignIn from './pages/SignIn';
 import Pending from './pages/Pending';
+import Inbox from './pages/Inbox';
+import Admin from './pages/Admin';
 
 export function AppRoutes() {
   return (
@@ -33,6 +35,8 @@ export function AppRoutes() {
         <Route path="guide" element={<Guide />} />
         <Route path="home" element={<RoleHome />} />
         <Route path="pending" element={<Pending />} />
+        <Route path="inbox" element={<Inbox />} />
+        <Route path="admin" element={<Admin />} />
         <Route path="planned/:id" element={<Planned />} />
         <Route path="*" element={<Dashboard />} />
       </Route>

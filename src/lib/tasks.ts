@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
-import type { BranchId, DataState, Session } from '../types';
+import type { BranchId, DataState, DocRequest, Session, User } from '../types';
+import { daysUntil, fileLink, shortTitle } from './activity';
+import { yearsLabel } from './docs';
 import { courseResults, deriveModel, type Model } from './model';
-import { ownsFile } from './offices';
+import { officeOfOwner, ownsFile } from './offices';
 
 import { useAllBranches, useStore } from '../store';
 
@@ -11,7 +13,7 @@ import { useAllBranches, useStore } from '../store';
  * of overdue, due-soon and on-track items. This single list is what the future notification system will read.
  */
 
-export type TaskKind = 'file' | 'course' | 'outcome' | 'gate';
+export type TaskKind = 'file' | 'course' | 'outcome' | 'gate' | 'request';
 export type TaskStatus = 'overdue' | 'due_soon' | 'on_track';
 export type HolderRole = 'faculty' | 'hod' | 'office' | 'iqac';
 
@@ -26,6 +28,8 @@ export interface Task {
   /** Who the task is waiting on, as shown to the user. */
   holder: string;
   holderRole: HolderRole;
+  /** The person this is waiting on, for requests someone made. Overrides the role-based scoping below. */
+  assigneeId?: string;
   /** Professor id when the task belongs to a professor (e.g. F-014). */
   professorId?: string;
   /** Days until due; negative means overdue by that many days. */
@@ -62,14 +66,36 @@ const FILE_STATE: Record<string, { label: string; late: number }> = {
   stale: { label: 'Needs refresh', late: 4 },
 };
 
-export function tasksFor(branch: BranchId, data: DataState, model: Model, includeInstitute: boolean): Task[] {
+const roleToHolder = (role?: string): HolderRole => (role === 'faculty' ? 'faculty' : role === 'hod' ? 'hod' : role === 'iqac' ? 'iqac' : 'office');
+
+export function tasksFor(
+  branch: BranchId, data: DataState, model: Model, includeInstitute: boolean,
+  requests: DocRequest[] = [], users: User[] = [], now: Date = new Date(),
+): Task[] {
   const out: Task[] = [];
   const add = (t: Omit<Task, 'status'>) => out.push({ ...t, status: statusOf(t.days) });
+
+  // Requests that someone made, with the due date they chose. These replace the generic "file not ready" item for the same file.
+  const open = requests.filter((r) => r.status === 'open' && (r.branch === 'College' ? includeInstitute : r.branch === branch));
+  const asked = new Set(open.map((r) => `${r.branch}|${r.fileId}`));
+  open.forEach((r) => {
+    const f = data.files.find((x) => x.id === r.fileId);
+    if (!f) return;
+    const assignee = users.find((u) => u.id === r.assigneeId);
+    const creator = users.find((u) => u.id === r.createdBy);
+    add({
+      id: `req:${r.id}`, branch: r.branch, kind: 'request', title: `Provide ${f.id}: ${shortTitle(f)}`,
+      detail: `${yearsLabel(r.years)} · asked by ${creator?.displayName ?? 'someone'}${r.note ? ` · ${r.note}` : ''}`,
+      holder: assignee?.displayName ?? 'Unassigned', holderRole: roleToHolder(assignee?.role), professorId: assignee?.person, assigneeId: r.assigneeId,
+      days: daysUntil(r.due, now), path: fileLink(f.id),
+    });
+  });
 
   data.files.forEach((f) => {
     const st = FILE_STATE[f.status];
     if (!st) return;
     if (f.scope === 'Institute' && !includeInstitute) return;
+    if (asked.has(`${f.scope === 'Institute' ? 'College' : branch}|${f.id}`)) return;
     const { holder, role } = holderOf(f.owner);
     const key = `${branch}:${f.id}`;
     add({
@@ -118,13 +144,26 @@ export function tasksFor(branch: BranchId, data: DataState, model: Model, includ
 
 /** Which tasks a signed-in user may see. */
 export function visibleTo(tasks: Task[], s: Session): Task[] {
+  // A request names one person; everything else is scoped by role as before.
+  const forMe = (t: Task) => t.assigneeId === s.userId;
   switch (s.role) {
-    case 'faculty': return tasks.filter((t) => t.professorId === s.person && t.branch === s.branch);
+    case 'faculty': return tasks.filter((t) => (t.assigneeId ? forMe(t) : t.professorId === s.person && t.branch === s.branch));
     case 'hod': return tasks.filter((t) => t.branch === s.branch);
     case 'registrar': case 'tnp': case 'library': case 'accounts':
-      return tasks.filter((t) => t.holderRole === 'office' && ownsFile(s.role, t.holder));
+      return tasks.filter((t) => (t.assigneeId ? forMe(t) : t.holderRole === 'office' && ownsFile(s.role, t.holder)));
     default: return tasks; // director, dean, iqac, consultant: every branch
   }
+}
+
+/** The account a reminder about this task should go to, or undefined when no one has an account for it. */
+export function recipientOf(t: Task, users: User[]): User | undefined {
+  const active = users.filter((u) => u.status === 'active');
+  if (t.assigneeId) return active.find((u) => u.id === t.assigneeId);
+  if (t.holderRole === 'faculty') return active.find((u) => u.role === 'faculty' && u.person === t.professorId);
+  if (t.holderRole === 'hod') return active.find((u) => u.role === 'hod' && u.branch === (t.branch === 'College' ? undefined : t.branch));
+  if (t.holderRole === 'iqac') return active.find((u) => u.role === 'iqac');
+  const office = officeOfOwner(t.holder);
+  return office ? active.find((u) => u.role === office) : undefined;
 }
 
 export const sortTasks = (a: Task, b: Task): number => a.days - b.days;
@@ -134,11 +173,13 @@ export function useTasks(): { all: Task[]; mine: Task[] } {
   const branches = useAllBranches();
   const tier = useStore((s) => s.tier);
   const session = useStore((s) => s.session);
+  const requests = useStore((s) => s.requests);
+  const users = useStore((s) => s.users);
   const all = useMemo(() => {
     const t: Task[] = [];
-    branches.forEach((b, i) => t.push(...tasksFor(b.id, b.data, deriveModel(b.data, tier), i === 0)));
+    branches.forEach((b, i) => t.push(...tasksFor(b.id, b.data, deriveModel(b.data, tier), i === 0, requests, users)));
     return t.sort(sortTasks);
-  }, [branches, tier]);
+  }, [branches, tier, requests, users]);
   const mine = useMemo(() => (session ? visibleTo(all, session) : []), [all, session]);
   return { all, mine };
 }

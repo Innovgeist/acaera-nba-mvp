@@ -31,7 +31,7 @@ export const MODULES: ModuleMeta[] = [
   { id: 'M12', name: 'Visit-Day Mode and Mock Evaluation', nav: 'Visit Mode', path: '/planned/M12', reality: 'CONCEPT', priority: 'P1', scope: 'Annexure V visit schedule', built: false },
   { id: 'M13', name: 'SAR and DCS Export Pack', nav: 'Export', path: '/export', reality: 'CONCEPT', priority: 'P0', scope: 'e-SAR tables; Data Capturing Points (DCS) report', built: true },
   { id: 'M14', name: 'Integration Hub (Sidecar Import)', nav: 'Integration', path: '/planned/M14', reality: 'CONCEPT', priority: 'P2', scope: 'Cross-cutting', built: false },
-  { id: 'M15', name: 'Roles, Sign-off and Audit Trail', nav: 'Admin', path: '/planned/M15', reality: 'CONCEPT', priority: 'P2', scope: 'SAR Part C declaration', built: false },
+  { id: 'M15', name: 'Roles, Sign-off and Audit Trail', nav: 'Admin', path: '/admin', reality: 'CONCEPT', priority: 'P2', scope: 'SAR Part C declaration', built: true },
 ];
 
 export interface ModuleHelp {
@@ -80,6 +80,11 @@ export const MODULE_HELP: Partial<Record<ModuleId, ModuleHelp>> = {
     tryIt: ['Open File tracker and filter by status.', 'Open File detail to see what the file must contain.', 'Check Stale and missing alerts for what needs attention before the visit.'],
     say: 'Visit-readiness becomes a visible checklist with owners, not a scramble the week before.',
   },
+  M15: {
+    plain: 'Who can sign in and what each role may do, plus the record of every action, and the controls to reset or move the demo data.',
+    tryIt: ['Open Users: see invited and suspended accounts, invite someone and read their one-time code.', 'Open What each role can do: the grid the whole app obeys.', 'Open Audit trail: filter by person or kind of action and download it as CSV.', 'Open Demo data: export the workspace, import it on another laptop, or reset to the starting demo.'],
+    say: 'Every action is attributable, and access follows one published table, so the college can see who may do what and who did what.',
+  },
   M13: {
     plain: 'Prepares the numbers for the official SAR and DCS submission and checks them for consistency.',
     tryIt: ['Open DCS preview and Consistency checker.', 'Open Export and publish and try the CSV summary and Print / Save as PDF.'],
@@ -111,15 +116,15 @@ export interface RoleMeta {
   switchBranch: boolean;
 }
 
-const ALL_BUILT: ModuleId[] = ['M0', 'M1', 'M2', 'M4', 'M6', 'M7', 'M11', 'M13'];
-const COLLEGE_NAV: ModuleId[] = ['M1', 'M2', 'M4', 'M6', 'M7', 'M11', 'M13'];
+const ALL_BUILT: ModuleId[] = ['M0', 'M1', 'M2', 'M4', 'M6', 'M7', 'M11', 'M13', 'M15'];
+const COLLEGE_NAV: ModuleId[] = ['M1', 'M2', 'M4', 'M6', 'M7', 'M11', 'M13', 'M15'];
 
 /** Role changes the landing page, the navigation, the branch scope and which cards are editable. No authentication. */
 export const ROLES: RoleMeta[] = [
   { id: 'director', label: 'Director', persona: 'Director (college level)', landing: '/home', cares: 'Which branches are on track, what is delayed and who it is waiting on', scope: 'All branches. Chooses a branch to explore.', editable: ['M1'], nav: COLLEGE_NAV, home: true, seesPlanned: true, strip: true, switchBranch: true },
   { id: 'dean', label: 'Dean', persona: 'Dean (college level)', landing: '/home', cares: 'Which branches are on track, what is delayed and who it is waiting on', scope: 'All branches. Same view and power as the Director.', editable: ['M1'], nav: COLLEGE_NAV, home: true, seesPlanned: true, strip: true, switchBranch: true },
-  { id: 'hod', label: 'Head of Department', persona: 'Head of Department', landing: '/home', cares: "My department's numbers and what my professors have not finished", scope: 'Own department only, in full detail.', editable: ['M4', 'M7', 'M11'], nav: ['M1', 'M2', 'M4', 'M6', 'M7', 'M11'], home: true, seesPlanned: false, strip: true, switchBranch: false },
-  { id: 'faculty', label: 'Professor', persona: 'Professor', landing: '/home', cares: 'Entering course data once; seeing what is pending in each of my courses', scope: 'Own courses only. Can switch between the courses they teach.', editable: ['M4'], nav: ['M4'], home: true, seesPlanned: false, strip: false, switchBranch: false },
+  { id: 'hod', label: 'Head of Department', persona: 'Head of Department', landing: '/home', cares: "My department's numbers and what my professors have not finished", scope: 'Own department only, in full detail.', editable: ['M4', 'M7', 'M11'], nav: ['M1', 'M2', 'M4', 'M6', 'M7', 'M11', 'M15'], home: true, seesPlanned: false, strip: true, switchBranch: false },
+  { id: 'faculty', label: 'Professor', persona: 'Professor', landing: '/home', cares: 'Entering course data once; seeing what is pending in each of my courses', scope: 'Own courses only. Can switch between the courses they teach.', editable: ['M4', 'M11'], nav: ['M4', 'M11'], home: true, seesPlanned: false, strip: false, switchBranch: false },
   { id: 'iqac', label: 'IQAC Coordinator', persona: 'IQAC Coordinator', landing: '/', cares: 'Completeness, deadlines, one place for evidence', scope: 'Everything, all branches. Edits all built modules.', editable: ALL_BUILT, nav: ALL_BUILT, home: false, seesPlanned: true, strip: true, switchBranch: true },
   { id: 'registrar', label: 'Registrar', persona: 'Registrar (admissions, HR, exam cell, research cell)', landing: '/home', cares: 'Clear asks: which file, which year', scope: 'Only the files the Registrar office must provide.', editable: ['M6', 'M11'], nav: ['M6', 'M11'], home: true, seesPlanned: false, strip: false, switchBranch: false },
   { id: 'tnp', label: 'Training and Placement', persona: 'Training and Placement officer', landing: '/home', cares: 'Clear asks: which file, which year', scope: 'Only the files the Training and Placement cell must provide.', editable: ['M6', 'M11'], nav: ['M6', 'M11'], home: true, seesPlanned: false, strip: false, switchBranch: false },
@@ -130,10 +135,10 @@ export const ROLES: RoleMeta[] = [
 
 export const roleById = (id: RoleId): RoleMeta => ROLES.find((r) => r.id === id)!;
 
-/** Route guard: may this role open this path? /home, /pending and /guide are open to everyone signed in. */
+/** Route guard: may this role open this path? /home, /pending, /inbox and /guide are open to everyone signed in. */
 export function canOpen(role: RoleId, pathname: string): boolean {
   const r = roleById(role);
-  if (pathname === '/guide' || pathname === '/pending') return true;
+  if (pathname === '/guide' || pathname === '/pending' || pathname === '/inbox') return true;
   if (pathname === '/home') return r.home;
   if (pathname.startsWith('/planned/')) return r.seesPlanned;
   const m = MODULES.find((x) => x.path === pathname);

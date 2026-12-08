@@ -1,18 +1,11 @@
 import { ArrowRight, CheckCircle2, CircleDashed, Lightbulb, MousePointerClick, PlayCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Callout, Card, Chip, PageHeader, RealityTag, SampleChip } from '../components/ui';
+import { DEMO_PASSWORD, EMAIL_DOMAIN } from '../data/users';
+import { JOURNEYS } from '../lib/journeys';
 import { MODULES, MODULE_HELP, ROLES } from '../lib/modules';
 import { useModel } from '../store';
 import { moduleWeight } from './Planned';
-
-const STEPS: { title: string; path: string; action: string; why: string }[] = [
-  { title: '1. Sign in as Director', path: '/signin', action: 'Sign out, then sign in as Director. Show the four branches at a glance and the most overdue items.', why: 'Where the college stands today, in one glance.' },
-  { title: '2. Show what blocks the award', path: '/eligibility', action: 'Open Eligibility. Show the failing PhD gate (under 30%).', why: 'Clear, rule-based reasons, not opinions.' },
-  { title: '3. Fix it live', path: '/?s=S1.3', action: 'Open What-if simulator. Add one PhD faculty member.', why: 'The gate turns green and the score changes. This is the "wow" moment.' },
-  { title: '4. Show real calculation', path: '/attainment', action: 'Open Attainment. Edit a CS301 value and watch PO attainment change.', why: 'Formulas from the NBA manual are built in.' },
-  { title: '5. Show the evidence side', path: '/evidence', action: 'Open Evidence Vault. Show 38 files, statuses and the stale/missing alerts.', why: 'Visit readiness becomes a checklist with owners.' },
-  { title: '6. Close with the output', path: '/export', action: 'Open Export. Show the consistency checker and Print / Save as PDF.', why: 'Data entered once flows into the submission tables.' },
-];
 
 const GLOSSARY: [string, string][] = [
   ['NBA', 'National Board of Accreditation: the body that accredits engineering programs in India.'],
@@ -36,27 +29,40 @@ export default function Guide() {
       <PageHeader
         icon={<PlayCircle size={18} className="text-sky-700" aria-hidden />}
         title="Demo guide: what this prototype shows"
-        description={<>Acaera helps a college prepare for NBA accreditation: see the likely score, find what blocks the award, calculate marks with the official formulas, track the evidence files, and prepare the submission. This is a clickable wireframe with <strong>fictional sample data</strong> (Demo College of Engineering, Lucknow). Nothing is saved to a server; edits reset when the page reloads.</>}
-        tags={<><SampleChip /><Chip tone="sky">8 of 16 modules built (P0)</Chip></>}
+        description={<>Acaera helps a college prepare for NBA accreditation: see the likely score, find what blocks the award, calculate marks with the official formulas, track the evidence files, and prepare the submission. This is a clickable wireframe with <strong>fictional sample data</strong> (Demo College of Engineering, Lucknow). Everything runs in this browser: accounts, uploads and history are saved here, and nothing is sent to a server.</>}
+        tags={<><SampleChip /><Chip tone="sky">{built.length} of {MODULES.length} modules built</Chip></>}
       />
 
-      <Card title="A 10-minute demo path">
-        <ol className="space-y-3">
-          {STEPS.map((s) => (
-            <li key={s.title} className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-slate-200 p-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-navy">{s.title}</p>
-                <p className="mt-0.5 flex items-start gap-1.5 text-sm text-slate-700"><MousePointerClick size={14} className="mt-0.5 shrink-0 text-sky-700" aria-hidden />{s.action}</p>
-                <p className="mt-0.5 flex items-start gap-1.5 text-xs text-slate-600"><Lightbulb size={13} className="mt-0.5 shrink-0 text-amber-600" aria-hidden />{s.why}</p>
-              </div>
-              <Link to={s.path} className="inline-flex items-center gap-1 rounded-md bg-navy px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky">Go <ArrowRight size={13} aria-hidden /></Link>
-            </li>
-          ))}
-        </ol>
+      <Card title="Before you start">
+        <ul className="list-disc space-y-1 pl-5 text-sm text-slate-800">
+          <li>Every demo account uses the password <code className="rounded bg-slate-100 px-1 font-mono text-xs">{DEMO_PASSWORD}</code>, with an email like <code className="rounded bg-slate-100 px-1 font-mono text-xs">iqac@{EMAIL_DOMAIN}</code>. The Sign in page lists them.</li>
+          <li>The demo already has history: documents in review, requests with due dates, messages and an audit trail. You can start anywhere.</li>
+          <li>Use <strong>Switch user</strong> in the top-right menu to change person quickly, or Sign out for the real sign-in.</li>
+          <li>To start over, an IQAC Coordinator opens Admin, Demo data, and chooses Reset. Rehearse on the machine you will present from.</li>
+          <li>Say it plainly: access rules here run in the browser for the demo. A real deployment would enforce them on a server.</li>
+        </ul>
       </Card>
 
+      <section aria-label="Demo journeys" className="space-y-3">
+        <h2 className="text-sm font-bold text-navy">Demo journeys</h2>
+        {JOURNEYS.map((j) => (
+          <Card key={j.id} title={`${j.id}. ${j.title}`} right={<span className="text-xs text-slate-600">Sign in as {j.who.map((w) => w.replace('.', ' ')).join(' → ')}</span>}>
+            <p className="mb-2 text-sm text-slate-700">{j.goal}</p>
+            <ol className="space-y-2">
+              {j.steps.map((st, i) => (
+                <li key={i} className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-slate-200 p-2.5">
+                  <p className="min-w-0 flex-1 text-sm text-slate-800"><MousePointerClick size={14} className="mr-1.5 inline text-sky-700" aria-hidden />{st.text}</p>
+                  {st.path && <Link to={st.path} className="inline-flex items-center gap-1 rounded-md bg-navy px-2.5 py-1 text-xs font-semibold text-white hover:bg-navy-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky">Go <ArrowRight size={13} aria-hidden /></Link>}
+                </li>
+              ))}
+            </ol>
+            <p className="mt-2 flex items-start gap-1.5 rounded bg-sky-50 px-3 py-2 text-sm italic text-navy"><Lightbulb size={14} className="mt-0.5 shrink-0 text-amber-600" aria-hidden /><span><strong className="not-italic">Say: </strong>{j.say}</span></p>
+          </Card>
+        ))}
+      </section>
+
       <Card title="Show it role by role">
-        <p className="mb-2 text-sm text-slate-700">Use <strong>View as</strong> in the top bar. The menu, the home page and what can be edited all change with the role, as in a live product.</p>
+        <p className="mb-2 text-sm text-slate-700">Sign in or switch to each person. The menu, the home page and what can be edited all change with the role, as in a live product.</p>
         <ul className="space-y-2 text-sm">
           {ROLES.map((r) => (
             <li key={r.id} className="rounded-md border border-slate-200 p-2.5">
@@ -82,7 +88,7 @@ export default function Guide() {
                 <div className="space-y-2 text-sm text-slate-800">
                   <p>{h.plain}</p>
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Try this</p>
+                    <p className="text-xs font-semibold text-slate-600">Try this</p>
                     <ul className="list-disc space-y-0.5 pl-5">{h.tryIt.map((t) => <li key={t}>{t}</li>)}</ul>
                   </div>
                   <p className="rounded bg-sky-50 px-3 py-2 text-sm italic text-navy"><strong className="not-italic">Say: </strong>{h.say}</p>

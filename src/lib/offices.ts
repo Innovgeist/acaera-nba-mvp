@@ -23,3 +23,6 @@ export function officeOfOwner(owner: string): OfficeRole | undefined {
 
 /** Does this office role own a file with this owner string? */
 export const ownsFile = (role: RoleId, owner: string): boolean => isOffice(role) && officeOfOwner(owner) === role;
+
+/** Owner labels offered when assigning a file. Office labels map to office roles through OFFICE_OWNS. */
+export const OWNER_CHOICES = ['Registrar / HR', 'Registrar', 'HR', 'IQAC', 'T&P', 'Accounts', 'Librarian', 'HoD', 'HoD / Faculty', 'Faculty', 'Faculty / HoD', 'HoD / IQAC', 'Project coordinator', 'Admissions', 'Exam cell', 'Research cell', 'Lab in-charges'];

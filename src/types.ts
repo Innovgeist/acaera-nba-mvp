@@ -141,6 +141,95 @@ export interface EvidenceFile {
   uploads: string[];
 }
 
+/** Where a document is in review. Upload makes it `submitted`; review and verification come from phase C. */
+export type DocState = 'draft' | 'submitted' | 'in_review' | 'changes_requested' | 'approved' | 'verified';
+
+/** One uploaded file. The bytes live in IndexedDB under `id`; this record holds only the facts about them. */
+export interface DocVersion {
+  id: string;
+  n: number;
+  filename: string;
+  mime: string;
+  size: number;
+  sha256: string;
+  /** A generated sample document (no upload): its bytes are rebuilt on demand, not stored. */
+  seeded?: boolean;
+  uploadedBy: string;
+  uploadedAt: string;
+  note: string;
+}
+
+/** A document attached to one Annexure VI file. Status, coverage and counts of that file are derived from these. */
+export interface DocRecord {
+  id: string;
+  /** Annexure VI file id, e.g. I.8 or P.14. */
+  fileId: string;
+  /** The department, or 'College' for institute-level files. */
+  branch: BranchId | 'College';
+  courseCode?: string;
+  title: string;
+  description: string;
+  /** The date the document itself carries (ISO date). */
+  docDate: string;
+  /** Years covered: 1 = CAYm1, 2 = CAYm2, 3 = CAYm3. */
+  years: number[];
+  state: DocState;
+  /** Flagged as older than the assessment window. */
+  outdated?: boolean;
+  /** Uploader says it contains personal data (for example student names). Never put in a visit pack. */
+  containsPersonalData: boolean;
+  visitVisible: boolean;
+  /** Oldest first. The last entry is the current version. */
+  versions: DocVersion[];
+  createdBy: string;
+  createdAt: string;
+  deleted?: { by: string; at: string };
+}
+
+/** A message on a document, or a record of a review decision that appears in the same thread. */
+export interface DocComment {
+  id: string;
+  docId: string;
+  authorId: string;
+  /** `comment` is free text; the others record a decision with its reason. */
+  kind: 'comment' | 'review_started' | 'changes_requested' | 'approved' | 'verified' | 'resubmitted';
+  body: string;
+  at: string;
+}
+
+/** Someone asked to provide a document for an evidence file, with a due date. Completed by the first matching upload. */
+export interface DocRequest {
+  id: string;
+  fileId: string;
+  /** The department, or 'College' for institute-level files. */
+  branch: BranchId | 'College';
+  years: number[];
+  assigneeId: string;
+  /** ISO date (YYYY-MM-DD). */
+  due: string;
+  note: string;
+  createdBy: string;
+  createdAt: string;
+  status: 'open' | 'fulfilled' | 'cancelled';
+  fulfilledBy?: string;
+  fulfilledAt?: string;
+}
+
+/** A message in one person's in-app inbox. No email is sent. */
+export interface AppNotification {
+  id: string;
+  toUserId: string;
+  /** What happened, so the bell can pick an icon and the inbox can group. */
+  kind: 'request' | 'submitted' | 'changes_requested' | 'approved' | 'verified' | 'comment' | 'fulfilled' | 'reminder' | 'info';
+  text: string;
+  /** Hash path to open, for example /evidence?s=S11.2&f=I.8 */
+  path: string;
+  /** The department to open the path in, for people who can switch department. */
+  branch?: BranchId;
+  at: string;
+  readAt?: string;
+}
+
 export interface ImprovementAction {
   id: string; source: 'CO' | 'PO/PSO' | 'Gate'; from: 'M2' | 'M4';
   title: string; detail: string; measured?: string; target?: string; course?: string;

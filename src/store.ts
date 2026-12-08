@@ -3,13 +3,17 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { BRANCHES, branchData } from './data/branches';
-import { seedUsers } from './data/users';
-import { can, type Action, type Actor, type Target } from './lib/access';
-import { hashPassword, inviteCode, randomHex, verifyPassword, passwordProblem } from './lib/crypto';
+import { seedExtras, seedUsers } from './data/users';
+import { can, denyReason, type Action, type Actor, type Target } from './lib/access';
+import { daysUntil, eligibleAssignees, fileLink, isoDate, reviewerIds, seedActivity, shortTitle } from './lib/activity';
+import { ACTION_KIND, ACTION_LABEL, ACTION_PERMISSION, NEEDS_REASON, STATE_LABEL, describe, nextState, type FlowAction } from './lib/docflow';
+import { hashPassword, inviteCode, randomHex, sha256Hex, verifyPassword, passwordProblem } from './lib/crypto';
+import { MIME_BY_EXT, TOTAL_CAP_BYTES, branchOfFile, currentVersion, extOf, fileTarget, formatBytes, liveDocs, seedAll, syncFiles, validateUpload, yearsLabel } from './lib/docs';
 import { NO_WHAT_IF, baselineModel, deriveModel } from './lib/model';
 import { ROLES, type ModuleId } from './lib/modules';
-import { stateStorage, wipeAll } from './lib/persist';
-import type { AuditEvent, BranchId, DataState, RoleId, Session, Tier, User, UserStatus, WhatIf } from './types';
+import { blobGet, blobPut, stateStorage, wipeAll } from './lib/persist';
+import { base64ToBytes, buildSnapshot, parseSnapshot } from './lib/snapshot';
+import type { AppNotification, AuditEvent, BranchId, DataState, DocComment, DocRecord, DocRequest, EvidenceFile, RoleId, Session, Tier, User, UserStatus, WhatIf } from './types';
 
 interface UiState {
   tier: Tier;
@@ -30,6 +34,16 @@ interface UiState {
   /** Workspace directory and audit trail. Persisted in this browser (IndexedDB). */
   users: User[];
   audit: AuditEvent[];
+  /** Every uploaded or sample document, for all branches and the institute. The bytes are in IndexedDB. */
+  documents: DocRecord[];
+  /** Discussion and review decisions on documents. */
+  comments: DocComment[];
+  /** Documents people have been asked to provide, with due dates. */
+  requests: DocRequest[];
+  /** In-app inbox messages for every user. No email is sent. */
+  notifications: AppNotification[];
+  /** The sample history (reviews, requests, notifications, audit) has been created once. */
+  activitySeeded: boolean;
   /** The signed-in user's id, persisted so a reload keeps the session. */
   sessionUserId: string | null;
   /** True once saved state has been read and the directory exists. Pages wait for this before routing. */
@@ -41,6 +55,30 @@ interface UiState {
 export type LoginResult =
   | { ok: true; user: User }
   | { ok: false; reason: 'wrong' | 'suspended' | 'invited' | 'locked'; message: string };
+
+export type Res = { ok: true } | { ok: false; message: string };
+
+export interface UploadInput {
+  fileId: string;
+  /** The department the file is being viewed in. Institute files belong to the whole college whatever this is. */
+  branch: BranchId;
+  years: number[];
+  files: File[];
+  description?: string;
+  docDate?: string;
+  containsPersonalData?: boolean;
+}
+export type UploadResult = { ok: true; added: DocRecord[]; skipped: string[] } | { ok: false; message: string };
+
+export interface RequestInput {
+  fileId: string;
+  branch: BranchId;
+  years: number[];
+  assigneeId: string;
+  /** YYYY-MM-DD, today or later. */
+  due: string;
+  note?: string;
+}
 
 export interface InviteInput { email: string; displayName: string; role: RoleId; branch?: BranchId; person?: string }
 
@@ -72,14 +110,38 @@ interface Actions {
   changeUserRole: (userId: string, input: { role: RoleId; branch?: BranchId; person?: string }) => { ok: boolean; message?: string };
   reissueInvite: (userId: string) => { ok: boolean; message?: string };
   log: (action: string, target: string, detail?: string) => void;
+
+  uploadDocuments: (input: UploadInput) => Promise<UploadResult>;
+  /** Replace a document with a newer file. Earlier versions are kept. */
+  addVersion: (docId: string, file: File, note?: string) => Promise<Res>;
+  deleteDocument: (docId: string) => Res;
+  restoreDocument: (docId: string) => Res;
+  /** Flag a document as older than the assessment window, or clear the flag. */
+  setOutdated: (docId: string, outdated: boolean) => Res;
+  /** Final verification of every submitted document of one file (IQAC Coordinator). Documents waiting for changes are skipped. */
+  verifyFile: (fileId: string, branch: BranchId) => Res;
+  /** Move one document through review: start review, approve, request changes (with a reason), resubmit or verify. */
+  reviewDocument: (docId: string, action: FlowAction, reason?: string) => Res;
+  addComment: (docId: string, body: string) => Res;
+  createRequest: (input: RequestInput) => Res;
+  cancelRequest: (requestId: string) => Res;
+  markRead: (notificationId: string) => void;
+  markAllRead: () => void;
+  /** Send an in-app reminder to one person. */
+  remind: (toUserId: string, text: string, path: string, branch?: BranchId) => void;
   /** Wipe everything stored in this browser and start from the seeded demo. */
   resetDemo: () => Promise<void>;
+  /** The whole workspace as JSON text (IQAC Coordinator only). */
+  exportDemo: () => Promise<{ ok: true; text: string; documents: number; files: number } | { ok: false; message: string }>;
+  /** Replace the workspace with an export. Everyone is signed out (IQAC Coordinator only). */
+  importDemo: (text: string) => Promise<Res>;
 }
 
 let toastId = 0;
 let eventId = 0;
 let initRun: Promise<void> | null = null;
 const MAX_AUDIT = 2000;
+const MAX_NOTES = 600;
 const LOCK_AFTER = 5;
 const LOCK_MS = 30_000;
 
@@ -104,6 +166,55 @@ export const useStore = create<UiState & Actions>()(
         const u = me();
         return !!u && can({ role: u.role, userId: u.id, branch: u.branch, person: u.person }, 'user.manage');
       };
+      /** Recompute the cached status, years covered and counts of every evidence file from the documents. */
+      const syncAll = (s: UiState) => {
+        syncFiles(s.data.files, s.documents, s.branch);
+        for (const b of BRANCHES) if (b.id !== s.branch) syncFiles(s.stash[b.id].files, s.documents, b.id);
+      };
+      /** Who is acting, as the permission engine sees them. Null when nobody is signed in. */
+      const actorNow = (): Actor | null => {
+        const sess = get().session;
+        return sess ? { role: sess.role, userId: sess.userId, branch: sess.branch, person: sess.person } : null;
+      };
+      /** The evidence file as seen from a branch (institute files are the same everywhere). */
+      const fileIn = (fileId: string, branch: BranchId): EvidenceFile | undefined => {
+        const s = get();
+        const d = branch === s.branch ? s.data : s.stash[branch];
+        return d.files.find((f) => f.id === fileId);
+      };
+      const actorUser = (s: UiState) => s.users.find((x) => x.id === s.sessionUserId);
+      const uid = (p: string) => `${p}-${Date.now().toString(36)}-${randomHex(3)}`;
+      const nameOf = (s: UiState, id?: string) => s.users.find((u) => u.id === id)?.displayName ?? 'Someone';
+      /** Leave a message in people's bells. Skips the person who did the thing and anyone who cannot sign in. */
+      const tell = (s: UiState, to: string[], kind: AppNotification['kind'], text: string, fileId: string, branch: BranchId | 'College', except?: string) => {
+        const at = new Date().toISOString();
+        new Set(to).forEach((id) => {
+          if (id === except || !s.users.some((u) => u.id === id && u.status === 'active')) return;
+          s.notifications.push({ id: uid('n'), toUserId: id, kind, text, path: fileLink(fileId), branch: branch === 'College' ? undefined : branch, at });
+        });
+        if (s.notifications.length > MAX_NOTES) s.notifications.splice(0, s.notifications.length - MAX_NOTES);
+      };
+      /** An upload that covers the years of an open request completes it, whoever uploads. */
+      const fulfil = (s: UiState, f: EvidenceFile, owner: BranchId | 'College', years: number[], by?: User) => {
+        s.requests.filter((r) => r.status === 'open' && r.fileId === f.id && r.branch === owner && r.years.every((y) => years.includes(y))).forEach((r) => {
+          r.status = 'fulfilled'; r.fulfilledBy = by?.id; r.fulfilledAt = new Date().toISOString();
+          tell(s, [r.createdBy], 'fulfilled', `${by?.displayName ?? 'Someone'} provided ${f.id} ${shortTitle(f)}`, f.id, owner, by?.id);
+          push(s, by, 'request.fulfilled', `${owner}/${f.id}`, `request ${r.id}`);
+        });
+      };
+      /** Record a review decision in the thread and the audit trail, and tell the right people. Does not change the state. */
+      const recordFlow = (s: UiState, d: DocRecord, action: FlowAction, by: User | undefined, body: string, f: EvidenceFile, ctx: BranchId) => {
+        s.comments.push({ id: uid('c'), docId: d.id, authorId: by?.id ?? 'session', kind: ACTION_KIND[action], body, at: new Date().toISOString() });
+        push(s, by, `doc.${action}`, `${d.branch}/${d.fileId}`, body.slice(0, 120));
+        const who = by?.displayName ?? 'Someone';
+        const what = `${f.id} ${shortTitle(f)}`;
+        if (action === 'request_changes') tell(s, [d.createdBy], 'changes_requested', `${who} asked for changes to ${what}`, f.id, d.branch, by?.id);
+        else if (action === 'approve') {
+          tell(s, [d.createdBy], 'approved', `${who} approved ${what}`, f.id, d.branch, by?.id);
+          tell(s, s.users.filter((u) => u.role === 'iqac').map((u) => u.id), 'approved', `${what} is approved and ready for you to verify`, f.id, d.branch, by?.id);
+        } else if (action === 'verify') tell(s, [d.createdBy], 'verified', `${who} verified ${what}`, f.id, d.branch, by?.id);
+        else if (action === 'resubmit' || action === 'submit') tell(s, reviewerIds(s.users, f, ctx, by?.id), 'submitted', `${who} resubmitted ${what} for review`, f.id, d.branch, by?.id);
+      };
       const sessionOf = (u: User): Session => ({ role: u.role, branch: u.branch ?? get().branch, person: u.person, userId: u.id });
 
       return {
@@ -119,6 +230,11 @@ export const useStore = create<UiState & Actions>()(
         data: branchData('CSE'),
         users: [],
         audit: [],
+        documents: [],
+        comments: [],
+        requests: [],
+        notifications: [],
+        activitySeeded: false,
         sessionUserId: null,
         ready: false,
         failures: {},
@@ -162,27 +278,47 @@ export const useStore = create<UiState & Actions>()(
           s.data = all[s.branch];
           s.stash = all;
           s.whatIf = { ...NO_WHAT_IF };
+          syncAll(s); // uploaded documents are kept, so the evidence files still reflect them
         }),
 
         init: () => {
           if (get().ready) return Promise.resolve();
           // One run at a time: hydration and the App both ask, and seeding twice would replace saved users.
-          initRun ??= (async () => {
+          if (initRun) return initRun;
+          const run = (async () => {
             try {
               if (get().users.length === 0) {
-                const users = await seedUsers();
-                set((s) => { s.users = users; push(s, undefined, 'demo.seed', 'directory', `${users.length} demo accounts created`); });
+                const ex = await seedExtras();
+                const users = [...(await seedUsers()), ...ex.users];
+                set((s) => { s.users = users; push(s, undefined, 'demo.seed', 'directory', `${users.length} demo accounts created`); s.audit.push(...ex.audit); });
               }
+              if (get().documents.length === 0) {
+                // First run: create sample documents that reproduce the sample evidence files. Branch data is still the untouched sample here.
+                const docs = seedAll(BRANCHES.map((b) => ({ id: b.id, data: b.id === get().branch ? get().data : get().stash[b.id] })));
+                set((s) => { s.documents = docs; });
+              }
+              if (!get().activitySeeded) {
+                // Sample history: reviews, discussions, requests with due dates, notifications and an audit trail. Created once.
+                const files = BRANCHES.map((b) => ({ id: b.id, files: (b.id === get().branch ? get().data : get().stash[b.id]).files }));
+                const act = seedActivity({ docs: get().documents, users: get().users, files });
+                set((s) => {
+                  s.documents = act.docs; s.comments = act.comments; s.requests = act.requests; s.notifications = act.notifications;
+                  s.audit = [...act.audit, ...s.audit].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)); s.activitySeeded = true;
+                });
+              }
+              set((s) => { syncAll(s); });
               const saved = get().sessionUserId;
               const u = saved ? get().users.find((x) => x.id === saved && x.status === 'active') : undefined;
               if (u) get().signIn(sessionOf(u));
               else set((s) => { s.session = null; s.sessionUserId = null; });
             } finally {
               set((s) => { s.ready = true; });
-              initRun = null;
             }
           })();
-          return initRun;
+          initRun = run;
+          // Clear the flag only after it has been set (when nothing is awaited the work above finishes first).
+          void run.finally(() => { if (initRun === run) initRun = null; });
+          return run;
         },
 
         login: async (emailIn, password) => {
@@ -305,21 +441,321 @@ export const useStore = create<UiState & Actions>()(
 
         log: (action, target, detail) => set((s) => { push(s, s.users.find((x) => x.id === s.sessionUserId), action, target, detail); }),
 
+        uploadDocuments: async (input) => {
+          const actor = actorNow();
+          if (!actor) return { ok: false, message: 'Sign in to upload.' };
+          const file = fileIn(input.fileId, input.branch);
+          if (!file) return { ok: false, message: 'That evidence file does not exist.' };
+          const why = denyReason(actor, 'doc.upload', fileTarget(file, input.branch, actor));
+          if (why) return { ok: false, message: why };
+          const years = [...new Set(input.years)].filter((y) => y >= 1 && y <= 3).sort();
+          if (years.length === 0) return { ok: false, message: 'Choose at least one year this document covers.' };
+          if (input.files.length === 0) return { ok: false, message: 'Choose a file to upload.' };
+
+          const owner = branchOfFile(file, input.branch);
+          let used = get().documents.reduce((n, d) => n + d.versions.filter((v) => !v.seeded).reduce((a, v) => a + v.size, 0), 0);
+          const added: DocRecord[] = [];
+          const skipped: string[] = [];
+          for (const f of input.files) {
+            const bad = validateUpload(f.name, f.size);
+            if (bad) { skipped.push(bad); continue; }
+            if (used + f.size > TOTAL_CAP_BYTES) { skipped.push(`${f.name}: the demo storage limit of ${formatBytes(TOTAL_CAP_BYTES)} would be exceeded.`); continue; }
+            const sha = await sha256Hex(new Uint8Array(await f.arrayBuffer()));
+            const twin = liveDocs(get().documents.concat(added), file.id, owner).find((d) => d.versions.some((v) => v.sha256 === sha));
+            if (twin) { skipped.push(`${f.name}: the same file is already attached as "${currentVersion(twin).filename}".`); continue; }
+            const vid = `v-${randomHex(6)}`;
+            try { await blobPut(vid, f); } catch { skipped.push(`${f.name}: the browser could not store it (storage full or blocked).`); continue; }
+            const now = new Date().toISOString();
+            const ext = extOf(f.name);
+            added.push({
+              id: `d-${randomHex(5)}`, fileId: file.id, branch: owner, title: f.name.replace(/\.[^.]+$/, ''), description: input.description?.trim() ?? '',
+              docDate: input.docDate || now.slice(0, 10), years, state: 'submitted', containsPersonalData: !!input.containsPersonalData, visitVisible: !input.containsPersonalData,
+              versions: [{ id: vid, n: 1, filename: f.name, mime: f.type || MIME_BY_EXT[ext] || 'application/octet-stream', size: f.size, sha256: sha, uploadedBy: actor.userId ?? 'session', uploadedAt: now, note: '' }],
+              createdBy: actor.userId ?? 'session', createdAt: now,
+            });
+            used += f.size;
+          }
+          if (added.length === 0) return { ok: false, message: skipped.join(' ') || 'Nothing was uploaded.' };
+          set((s) => {
+            s.documents.push(...added);
+            syncAll(s);
+            const me = actorUser(s);
+            added.forEach((d) => {
+              push(s, me, 'doc.upload', `${d.branch}/${d.fileId}`, `${d.versions[0].filename} (${yearsLabel(d.years)})`);
+              tell(s, reviewerIds(s.users, file, input.branch, actor.userId), 'submitted', `${me?.displayName ?? 'Someone'} submitted ${file.id} ${shortTitle(file)} for review`, file.id, owner, actor.userId);
+              fulfil(s, file, owner, d.years, me);
+            });
+          });
+          return { ok: true, added, skipped };
+        },
+
+        addVersion: async (docId, f, note) => {
+          const actor = actorNow();
+          const d = get().documents.find((x) => x.id === docId);
+          if (!actor || !d) return { ok: false, message: 'Document not found.' };
+          const branch = d.branch === 'College' ? (get().branch) : d.branch;
+          const file = fileIn(d.fileId, branch);
+          if (!file) return { ok: false, message: 'That evidence file does not exist.' };
+          const why = denyReason(actor, 'doc.version', fileTarget(file, branch, actor, { uploaderId: d.createdBy }));
+          if (why) return { ok: false, message: why };
+          if (d.deleted) return { ok: false, message: 'Restore this document before adding a version.' };
+          const bad = validateUpload(f.name, f.size);
+          if (bad) return { ok: false, message: bad };
+          const sha = await sha256Hex(new Uint8Array(await f.arrayBuffer()));
+          if (d.versions.some((v) => v.sha256 === sha)) return { ok: false, message: 'This is the same file as an existing version.' };
+          const used = get().documents.reduce((n, x) => n + x.versions.filter((v) => !v.seeded).reduce((a, v) => a + v.size, 0), 0);
+          if (used + f.size > TOTAL_CAP_BYTES) return { ok: false, message: `The demo storage limit of ${formatBytes(TOTAL_CAP_BYTES)} would be exceeded.` };
+          const vid = `v-${randomHex(6)}`;
+          try { await blobPut(vid, f); } catch { return { ok: false, message: 'The browser could not store the file (storage full or blocked).' }; }
+          const ext = extOf(f.name);
+          set((s) => {
+            const x = s.documents.find((q) => q.id === docId)!;
+            x.versions.push({
+              id: vid, n: x.versions.length + 1, filename: f.name, mime: f.type || MIME_BY_EXT[ext] || 'application/octet-stream', size: f.size, sha256: sha,
+              uploadedBy: actor.userId ?? 'session', uploadedAt: new Date().toISOString(), note: note?.trim() ?? '',
+            });
+            // New content has not been reviewed, and it replaces whatever was outdated.
+            if (x.state === 'verified' || x.state === 'approved' || x.state === 'changes_requested') x.state = 'submitted';
+            delete x.outdated;
+            syncAll(s);
+            const me = actorUser(s);
+            push(s, me, 'doc.version', `${x.branch}/${x.fileId}`, `${f.name} as version ${x.versions.length}`);
+            s.comments.push({ id: uid('c'), docId: x.id, authorId: actor.userId ?? 'session', kind: 'resubmitted', body: `Uploaded version ${x.versions.length}${note?.trim() ? `: ${note.trim()}` : ''}`, at: new Date().toISOString() });
+            tell(s, reviewerIds(s.users, file, branch, actor.userId), 'submitted', `${me?.displayName ?? 'Someone'} uploaded version ${x.versions.length} of ${file.id} ${shortTitle(file)}`, file.id, x.branch, actor.userId);
+            fulfil(s, file, x.branch, x.years, me);
+          });
+          return { ok: true };
+        },
+
+        deleteDocument: (docId) => {
+          const actor = actorNow();
+          const d = get().documents.find((x) => x.id === docId);
+          if (!actor || !d || d.deleted) return { ok: false, message: 'Document not found.' };
+          const branch = d.branch === 'College' ? get().branch : d.branch;
+          const file = fileIn(d.fileId, branch);
+          const why = file ? denyReason(actor, 'doc.delete', fileTarget(file, branch, actor, { uploaderId: d.createdBy })) : 'That evidence file does not exist.';
+          if (why) return { ok: false, message: why };
+          if ((d.state === 'verified' || d.state === 'approved') && actor.role !== 'iqac') return { ok: false, message: 'Only the IQAC Coordinator can delete a verified document.' };
+          set((s) => {
+            const x = s.documents.find((q) => q.id === docId)!;
+            x.deleted = { by: actor.userId ?? 'session', at: new Date().toISOString() };
+            syncAll(s);
+            push(s, actorUser(s), 'doc.delete', `${x.branch}/${x.fileId}`, currentVersion(x).filename);
+          });
+          return { ok: true };
+        },
+
+        restoreDocument: (docId) => {
+          const actor = actorNow();
+          const d = get().documents.find((x) => x.id === docId);
+          if (!actor || !d || !d.deleted) return { ok: false, message: 'Document not found in the recycle bin.' };
+          const branch = d.branch === 'College' ? get().branch : d.branch;
+          const file = fileIn(d.fileId, branch);
+          const why = file ? denyReason(actor, 'doc.delete', fileTarget(file, branch, actor, { uploaderId: d.createdBy })) : 'That evidence file does not exist.';
+          if (why) return { ok: false, message: why };
+          set((s) => {
+            const x = s.documents.find((q) => q.id === docId)!;
+            delete x.deleted;
+            syncAll(s);
+            push(s, actorUser(s), 'doc.restore', `${x.branch}/${x.fileId}`, currentVersion(x).filename);
+          });
+          return { ok: true };
+        },
+
+        setOutdated: (docId, outdated) => {
+          const actor = actorNow();
+          const d = get().documents.find((x) => x.id === docId);
+          if (!actor || !d) return { ok: false, message: 'Document not found.' };
+          const branch = d.branch === 'College' ? get().branch : d.branch;
+          const file = fileIn(d.fileId, branch);
+          const why = file ? denyReason(actor, 'doc.review', fileTarget(file, branch, actor)) : 'That evidence file does not exist.';
+          if (why) return { ok: false, message: why };
+          set((s) => {
+            const x = s.documents.find((q) => q.id === docId)!;
+            if (outdated) x.outdated = true; else delete x.outdated;
+            syncAll(s);
+            push(s, actorUser(s), outdated ? 'doc.outdated' : 'doc.current', `${x.branch}/${x.fileId}`, currentVersion(x).filename);
+          });
+          return { ok: true };
+        },
+
+        verifyFile: (fileId, branch) => {
+          const actor = actorNow();
+          if (!actor) return { ok: false, message: 'Sign in first.' };
+          const file = fileIn(fileId, branch);
+          if (!file) return { ok: false, message: 'That evidence file does not exist.' };
+          const why = denyReason(actor, 'doc.verify', fileTarget(file, branch, actor));
+          if (why) return { ok: false, message: why };
+          const owner = branchOfFile(file, branch);
+          const live = liveDocs(get().documents, fileId, owner);
+          const todo = live.filter((d) => nextState(d.state, 'verify') !== null);
+          if (todo.length === 0) {
+            const waiting = live.filter((d) => d.state === 'changes_requested').length;
+            return { ok: false, message: waiting ? `${waiting} document${waiting === 1 ? ' is' : 's are'} waiting for changes from the owner, so there is nothing to verify yet.` : 'There is nothing waiting for verification in this file.' };
+          }
+          set((s) => {
+            const me = actorUser(s);
+            todo.forEach((t) => {
+              const d = s.documents.find((x) => x.id === t.id)!;
+              d.state = 'verified';
+              recordFlow(s, d, 'verify', me, 'Verified', file, branch);
+            });
+            syncAll(s);
+          });
+          return { ok: true };
+        },
+
+        reviewDocument: (docId, action, reason) => {
+          const actor = actorNow();
+          const d = get().documents.find((x) => x.id === docId);
+          if (!actor || !d || d.deleted) return { ok: false, message: 'Document not found.' };
+          const ctx = d.branch === 'College' ? get().branch : d.branch;
+          const file = fileIn(d.fileId, ctx);
+          if (!file) return { ok: false, message: 'That evidence file does not exist.' };
+          const next = nextState(d.state, action);
+          if (!next) return { ok: false, message: `You cannot ${ACTION_LABEL[action].toLowerCase()} a document that is ${STATE_LABEL[d.state].toLowerCase()}.` };
+          const why = denyReason(actor, ACTION_PERMISSION[action], fileTarget(file, ctx, actor, { uploaderId: d.createdBy }));
+          if (why) return { ok: false, message: why };
+          const text = reason?.trim() ?? '';
+          if (NEEDS_REASON.includes(action) && text.length < 5) return { ok: false, message: 'Write a short reason so the owner knows what to fix.' };
+          set((s) => {
+            const x = s.documents.find((q) => q.id === docId)!;
+            x.state = next;
+            recordFlow(s, x, action, actorUser(s), text || describe(action, nameOf(s, actor.userId), file.id), file, ctx);
+            syncAll(s);
+          });
+          return { ok: true };
+        },
+
+        addComment: (docId, body) => {
+          const actor = actorNow();
+          const d = get().documents.find((x) => x.id === docId);
+          if (!actor || !d) return { ok: false, message: 'Document not found.' };
+          const ctx = d.branch === 'College' ? get().branch : d.branch;
+          const file = fileIn(d.fileId, ctx);
+          if (!file) return { ok: false, message: 'That evidence file does not exist.' };
+          const why = denyReason(actor, 'doc.comment', fileTarget(file, ctx, actor, { uploaderId: d.createdBy }));
+          if (why) return { ok: false, message: why };
+          const text = body.trim();
+          if (text.length === 0) return { ok: false, message: 'Write a comment first.' };
+          if (text.length > 1000) return { ok: false, message: 'Keep a comment under 1000 characters.' };
+          set((s) => {
+            s.comments.push({ id: uid('c'), docId, authorId: actor.userId ?? 'session', kind: 'comment', body: text, at: new Date().toISOString() });
+            const me = actorUser(s);
+            push(s, me, 'doc.comment', `${d.branch}/${d.fileId}`, text.slice(0, 80));
+            const talked = s.comments.filter((c) => c.docId === docId).map((c) => c.authorId);
+            tell(s, [d.createdBy, ...talked], 'comment', `${me?.displayName ?? 'Someone'} commented on ${file.id}: “${text.slice(0, 70)}${text.length > 70 ? '…' : ''}”`, file.id, d.branch, actor.userId);
+          });
+          return { ok: true };
+        },
+
+        createRequest: (input) => {
+          const actor = actorNow();
+          if (!actor) return { ok: false, message: 'Sign in first.' };
+          const file = fileIn(input.fileId, input.branch);
+          if (!file) return { ok: false, message: 'That evidence file does not exist.' };
+          const owner = branchOfFile(file, input.branch);
+          const why = denyReason(actor, 'doc.assign', { branch: owner });
+          if (why) return { ok: false, message: why };
+          const years = [...new Set(input.years)].filter((y) => y >= 1 && y <= 3).sort();
+          if (years.length === 0) return { ok: false, message: 'Choose at least one year.' };
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(input.due)) return { ok: false, message: 'Choose a due date.' };
+          if (daysUntil(input.due) < 0) return { ok: false, message: 'The due date cannot be in the past.' };
+          const assignee = get().users.find((u) => u.id === input.assigneeId && u.status === 'active');
+          if (!assignee) return { ok: false, message: 'Choose who should provide it.' };
+          if (!eligibleAssignees(get().users, file, input.branch).some((u) => u.id === assignee.id)) return { ok: false, message: `${assignee.displayName} cannot upload to ${file.id}. Choose someone who can.` };
+          const clash = get().requests.find((r) => r.status === 'open' && r.fileId === file.id && r.branch === owner && r.assigneeId === assignee.id && r.years.some((y) => years.includes(y)));
+          if (clash) return { ok: false, message: `${assignee.displayName} already has an open request for ${file.id} covering some of these years.` };
+          set((s) => {
+            const me = actorUser(s);
+            const req: DocRequest = { id: uid('r'), fileId: file.id, branch: owner, years, assigneeId: assignee.id, due: input.due, note: input.note?.trim() ?? '', createdBy: actor.userId ?? 'session', createdAt: new Date().toISOString(), status: 'open' };
+            s.requests.push(req);
+            push(s, me, 'request.create', `${owner}/${file.id}`, `${assignee.displayName}, due ${input.due}`);
+            tell(s, [assignee.id], 'request', `${me?.displayName ?? 'Someone'} asked you for ${file.id} ${shortTitle(file)} (${yearsLabel(years)}), due ${input.due}`, file.id, owner, actor.userId);
+          });
+          return { ok: true };
+        },
+
+        cancelRequest: (requestId) => {
+          const actor = actorNow();
+          const r = get().requests.find((x) => x.id === requestId);
+          if (!actor || !r || r.status !== 'open') return { ok: false, message: 'Request not found.' };
+          const why = denyReason(actor, 'doc.assign', { branch: r.branch });
+          if (why) return { ok: false, message: why };
+          set((s) => {
+            const x = s.requests.find((q) => q.id === requestId)!;
+            x.status = 'cancelled';
+            push(s, actorUser(s), 'request.cancel', `${x.branch}/${x.fileId}`, `request ${x.id}`);
+            tell(s, [x.assigneeId], 'info', `The request for ${x.fileId} was withdrawn`, x.fileId, x.branch, actor.userId);
+          });
+          return { ok: true };
+        },
+
+        markRead: (id) => set((s) => { const n = s.notifications.find((x) => x.id === id && x.toUserId === s.sessionUserId); if (n && !n.readAt) n.readAt = new Date().toISOString(); }),
+        markAllRead: () => set((s) => { const at = new Date().toISOString(); s.notifications.forEach((n) => { if (n.toUserId === s.sessionUserId && !n.readAt) n.readAt = at; }); }),
+        remind: (toUserId, text, path, branch) => set((s) => {
+          const me = actorUser(s);
+          if (!s.users.some((u) => u.id === toUserId && u.status === 'active')) return;
+          s.notifications.push({ id: uid('n'), toUserId, kind: 'reminder', text: `${me?.displayName ?? 'Someone'} sent a reminder: ${text}`, path, branch, at: new Date().toISOString() });
+          push(s, me, 'reminder.send', toUserId, text.slice(0, 80));
+        }),
+
         resetDemo: async () => {
           await wipeAll();
           const all = allBranches();
-          const users = await seedUsers();
+          const ex = await seedExtras();
+          const users = [...(await seedUsers()), ...ex.users];
+          const docs = seedAll(BRANCHES.map((b) => ({ id: b.id, data: all[b.id] })));
+          const act = seedActivity({ docs, users, files: BRANCHES.map((b) => ({ id: b.id, files: all[b.id].files })) });
           set((s) => {
             s.users = users;
-            s.audit = [];
+            s.audit = [...act.audit, ...ex.audit].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+            s.documents = act.docs;
+            s.comments = act.comments;
+            s.requests = act.requests;
+            s.notifications = act.notifications;
+            s.activitySeeded = true;
             s.session = null;
             s.sessionUserId = null;
             s.failures = {};
             s.data = all[s.branch];
             s.stash = all;
             s.whatIf = { ...NO_WHAT_IF };
+            syncAll(s);
             push(s, undefined, 'demo.reset', 'workspace');
           });
+        },
+
+        exportDemo: async () => {
+          if (!canManage()) return { ok: false, message: 'Only the IQAC Coordinator can export the workspace.' };
+          const s = get();
+          const snap = await buildSnapshot(
+            { users: s.users, audit: s.audit, documents: s.documents, comments: s.comments, requests: s.requests, notifications: s.notifications, tier: s.tier, cayStart: s.cayStart },
+            blobGet,
+          );
+          set((x) => { push(x, x.users.find((u) => u.id === x.sessionUserId), 'demo.export', 'workspace', `${snap.blobs.length} stored files`); });
+          return { ok: true, text: JSON.stringify(snap), documents: s.documents.length, files: snap.blobs.length };
+        },
+
+        importDemo: async (text) => {
+          if (!canManage()) return { ok: false, message: 'Only the IQAC Coordinator can import a workspace.' };
+          const parsed = parseSnapshot(text);
+          if (!parsed.ok) return parsed;
+          const { state, blobs } = parsed.snap;
+          const by = me();
+          await wipeAll();
+          for (const b of blobs) await blobPut(b.id, new Blob([base64ToBytes(b.b64) as BlobPart], { type: b.mime }));
+          const all = allBranches();
+          set((s) => {
+            s.users = state.users; s.audit = state.audit; s.documents = state.documents; s.comments = state.comments;
+            s.requests = state.requests; s.notifications = state.notifications; s.tier = state.tier; s.cayStart = state.cayStart;
+            s.activitySeeded = true;
+            s.session = null; s.sessionUserId = null; s.failures = {};
+            s.data = all[s.branch]; s.stash = all; s.whatIf = { ...NO_WHAT_IF };
+            syncAll(s);
+            push(s, undefined, 'demo.import', 'workspace', `imported by ${by?.email ?? 'unknown'}: ${state.users.length} users, ${state.documents.length} documents`);
+          });
+          return { ok: true };
         },
       };
     }),
@@ -327,7 +763,7 @@ export const useStore = create<UiState & Actions>()(
       name: 'acaera-nba-state',
       version: 1,
       storage: createJSONStorage(() => stateStorage),
-      partialize: (s) => ({ users: s.users, audit: s.audit, sessionUserId: s.sessionUserId, tier: s.tier, cayStart: s.cayStart }) as unknown as UiState & Actions,
+      partialize: (s) => ({ users: s.users, audit: s.audit, documents: s.documents, comments: s.comments, requests: s.requests, notifications: s.notifications, activitySeeded: s.activitySeeded, sessionUserId: s.sessionUserId, tier: s.tier, cayStart: s.cayStart }) as unknown as UiState & Actions,
       // Everything else (branch datasets, what-if, toasts) is rebuilt from the sample on each load.
       onRehydrateStorage: () => (state) => {
         // Browsers only: tests and server rendering call init themselves, or do not need the directory.

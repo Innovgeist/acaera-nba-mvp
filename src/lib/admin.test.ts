@@ -1,0 +1,152 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { BRANCHES, branchData } from '../data/branches';
+import { seedExtras, seedUsers } from '../data/users';
+import { useStore } from '../store';
+import { ROLES, canOpen } from './modules';
+import { blobGet } from './persist';
+import { NO_AUDIT_FILTER, auditCsv, auditVisibleTo, auditWords, filterAudit, parseSnapshot, snapshotName } from './snapshot';
+import type { AuditEvent, BranchId, DataState, User } from '../types';
+
+const st = () => useStore.getState();
+const pdf = (name: string) => new File([new TextEncoder().encode(`%PDF-1.4 ${name}`)], name, { type: 'application/pdf' });
+const ev = (id: string, at: string, actorId: string, action: string, target: string, detail?: string): AuditEvent => ({ id, at, actorId, actorLabel: actorId, action, target, detail });
+
+let base: User[];
+beforeAll(async () => { base = [...(await seedUsers()), ...(await seedExtras()).users]; }, 60_000);
+
+describe('the demo ships with every account state to show', () => {
+  it('has two waiting invitations with codes and one suspended account', async () => {
+    const ex = await seedExtras(new Date(2026, 11, 8, 12));
+    expect(ex.users.filter((u) => u.status === 'invited').every((u) => !!u.inviteCode && !u.pw)).toBe(true);
+    expect(ex.users.filter((u) => u.status === 'invited')).toHaveLength(2);
+    expect(ex.users.filter((u) => u.status === 'suspended')).toHaveLength(1);
+    expect(ex.audit).toHaveLength(3);
+    expect(ex.audit.every((e) => e.actorId === 'u-iqac')).toBe(true);
+  });
+  it('cannot be signed in as, and the demo ids stay unique', () => {
+    expect(new Set(base.map((u) => u.id)).size).toBe(base.length);
+    expect(new Set(base.map((u) => u.email)).size).toBe(base.length);
+  });
+});
+
+describe('admin route', () => {
+  it('is open to the roles that may see users or the audit trail, and to nobody else', () => {
+    const open = ROLES.filter((r) => canOpen(r.id, '/admin')).map((r) => r.id).sort();
+    expect(open).toEqual(['consultant', 'dean', 'director', 'hod', 'iqac']);
+  });
+});
+
+describe('audit helpers', () => {
+  const events = [
+    ev('1', '2026-12-01T10:00:00.000Z', 'u-iqac', 'user.invite', 'a@x.example', 'role faculty'),
+    ev('2', '2026-12-02T10:00:00.000Z', 'u-f014', 'doc.upload', 'CSE/P.5', 'file, "quoted"'),
+    ev('3', '2026-12-03T10:00:00.000Z', 'u-f114', 'doc.upload', 'IT/P.5'),
+    ev('4', '2026-12-04T10:00:00.000Z', 'system', 'demo.seed', 'directory'),
+  ];
+  it('filters by kind, person, text and date, newest first', () => {
+    expect(filterAudit(events, NO_AUDIT_FILTER).map((e) => e.id)).toEqual(['4', '3', '2', '1']);
+    expect(filterAudit(events, { ...NO_AUDIT_FILTER, group: 'doc' }).map((e) => e.id)).toEqual(['3', '2']);
+    expect(filterAudit(events, { ...NO_AUDIT_FILTER, actorId: 'u-iqac' }).map((e) => e.id)).toEqual(['1']);
+    expect(filterAudit(events, { ...NO_AUDIT_FILTER, text: 'uploaded a document' })).toHaveLength(2);
+    expect(filterAudit(events, { ...NO_AUDIT_FILTER, from: '2026-12-02', to: '2026-12-03' }).map((e) => e.id)).toEqual(['3', '2']);
+  });
+  it('writes a CSV that survives commas and quotes', () => {
+    const csv = auditCsv(events);
+    expect(csv.split('\n')).toHaveLength(5);
+    expect(csv).toContain('"file, ""quoted"""');
+    expect(csv.split('\n')[0]).toBe('When,Who,What,Code,Target,Detail');
+  });
+  it('shows a head of department only their own department', () => {
+    expect(auditVisibleTo(events, base, 'college')).toHaveLength(4);
+    const cse = auditVisibleTo(events, base, 'branch', 'CSE').map((e) => e.id);
+    expect(cse).toEqual(['2']); // f014 is CSE; f114 is IT; the system and IQAC events are not theirs
+    expect(auditVisibleTo(events, base, undefined)).toEqual([]);
+    expect(auditVisibleTo(events, base, 'branch')).toEqual([]);
+  });
+  it('has plain words, and keeps the raw code when it has none', () => {
+    expect(auditWords('doc.verify')).toBe('Verified a document');
+    expect(auditWords('weird.thing')).toBe('weird.thing');
+  });
+});
+
+describe('snapshot validation', () => {
+  const good = () => ({ app: 'acaera-nba-demo', version: 1, exportedAt: '2026-12-08T00:00:00.000Z', blobs: [], state: { users: base, audit: [], documents: [], comments: [], requests: [], notifications: [], tier: 'II', cayStart: 2025 } });
+  it('accepts a good export', () => { expect(parseSnapshot(JSON.stringify(good())).ok).toBe(true); });
+  it('refuses things that are not an export', () => {
+    expect(parseSnapshot('not json').ok).toBe(false);
+    expect(parseSnapshot('{}').ok).toBe(false);
+    expect(parseSnapshot(JSON.stringify({ ...good(), version: 9 })).ok).toBe(false);
+    const g = good(); (g.state as { users: unknown }).users = 'nope';
+    expect(parseSnapshot(JSON.stringify(g)).ok).toBe(false);
+  });
+  it('refuses an export nobody could sign in to or that has duplicates', () => {
+    const noAdmin = good(); noAdmin.state.users = base.filter((u) => u.role !== 'iqac');
+    expect(parseSnapshot(JSON.stringify(noAdmin))).toMatchObject({ ok: false });
+    const dup = good(); dup.state.users = [...base, base[0]];
+    expect(parseSnapshot(JSON.stringify(dup))).toMatchObject({ ok: false });
+    const badRole = good(); badRole.state.users = base.map((u, i) => (i === 0 ? { ...u, role: 'wizard' as never } : u));
+    expect(parseSnapshot(JSON.stringify(badRole))).toMatchObject({ ok: false });
+  });
+  it('names the file by date', () => { expect(snapshotName(new Date(2026, 11, 8, 10))).toBe('acaera-demo-2026-12-08.json'); });
+});
+
+describe('export, import and reset in the store', () => {
+  const fresh = async () => {
+    await st().resetDemo();
+    useStore.setState({ ready: true, branch: 'CSE', data: branchData('CSE'), stash: Object.fromEntries(BRANCHES.map((b) => [b.id, branchData(b.id)])) as Record<BranchId, DataState> });
+  };
+
+  it('starts the reset demo with the extra accounts and a time-ordered audit trail', async () => {
+    await fresh();
+    expect(st().users.filter((u) => u.status === 'invited')).toHaveLength(2);
+    expect(st().users.filter((u) => u.status === 'suspended')).toHaveLength(1);
+    const times = st().audit.map((e) => e.at);
+    expect(times).toEqual([...times].sort());
+    expect(st().audit.some((e) => e.action === 'user.suspend')).toBe(true);
+  }, 60_000);
+
+  it('only lets the IQAC Coordinator export, import or reset-by-import', async () => {
+    await fresh();
+    st().switchUser('u-hod.cse');
+    expect(await st().exportDemo()).toMatchObject({ ok: false });
+    expect(await st().importDemo('{}')).toMatchObject({ ok: false });
+  }, 60_000);
+
+  it('round-trips uploads, comments and accounts, and signs everyone out', async () => {
+    await fresh();
+    st().switchUser('u-iqac');
+    const up = await st().uploadDocuments({ fileId: 'P.1', branch: 'CSE', years: [1], files: [pdf('roundtrip.pdf')] });
+    expect(up.ok).toBe(true);
+    st().inviteUser({ email: 'new.person@demo-college.example', displayName: 'New person', role: 'tnp' });
+    const out = await st().exportDemo();
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.files).toBe(1);
+    const sent = JSON.parse(out.text);
+    expect(sent.blobs[0].b64.length).toBeGreaterThan(10);
+
+    await st().resetDemo(); // wipes the upload
+    expect(st().users.some((u) => u.email === 'new.person@demo-college.example')).toBe(false);
+    st().switchUser('u-iqac');
+    const back = await st().importDemo(out.text);
+    expect(back.ok).toBe(true);
+    expect(st().session).toBeNull();
+    expect(st().users.some((u) => u.email === 'new.person@demo-college.example' && u.status === 'invited')).toBe(true);
+    const doc = st().documents.find((d) => d.versions.some((v) => v.filename === 'roundtrip.pdf'))!;
+    expect(doc).toBeDefined();
+    const stored = await blobGet(doc.versions[doc.versions.length - 1].id);
+    expect(new TextDecoder().decode(new Uint8Array(await stored!.arrayBuffer()))).toContain('roundtrip.pdf');
+    expect(st().audit.some((e) => e.action === 'demo.import')).toBe(true);
+    // evidence status is rebuilt from the imported documents
+    expect(st().data.files.find((f) => f.id === 'P.1')!.status).not.toBe('not_started');
+  }, 60_000);
+
+  it('leaves the data alone when an import is refused', async () => {
+    await fresh();
+    st().switchUser('u-iqac');
+    const n = st().documents.length;
+    expect(await st().importDemo('{"app":"other"}')).toMatchObject({ ok: false });
+    expect(st().documents).toHaveLength(n);
+    expect(st().session).not.toBeNull();
+  }, 60_000);
+});

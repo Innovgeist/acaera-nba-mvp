@@ -1,9 +1,11 @@
-import { Download, Printer } from 'lucide-react';
+import { Download, Package, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { ModulePage, Note, ScreenIntro } from '../components/Shell';
 import { Btn, Callout, Card, Chip, cn, fmt, td, tdNum, th } from '../components/ui';
 import { batchNames, yearHeader } from '../lib/model';
-import { useModel, useStore } from '../store';
+import { useActor, useCan, useModel, useStore } from '../store';
+import { loadBlob, saveToDisk } from '../lib/docblobs';
+import { buildPack, planPack, type PackResult } from '../lib/pack';
 
 const PAN = '●●●●●●●●●●';
 
@@ -201,6 +203,60 @@ function ExportPublish() {
   );
 }
 
+function VisitPack() {
+  const actor = useActor();
+  const allowed = useCan('pack.export');
+  const documents = useStore((s) => s.documents);
+  const users = useStore((s) => s.users);
+  const files = useStore((s) => s.data.files);
+  const branch = useStore((s) => s.branch);
+  const log = useStore((s) => s.log);
+  const notify = useStore((s) => s.notify);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [last, setLast] = useState<PackResult | null>(null);
+  const plan = planPack(documents, actor, branch);
+  const inst = plan.include.filter((d) => d.branch === 'College').length;
+  const titleOf = (id: string) => files.find((f) => f.id === id)?.title ?? id;
+
+  const make = async () => {
+    setBusy(true); setErr('');
+    try {
+      const res = await buildPack(plan, {
+        branch, titleOf, nameOf: (id) => (id === 'system' ? 'Sample data' : users.find((u) => u.id === id)?.displayName ?? 'Unknown'),
+        load: (d, v) => loadBlob(d, v, titleOf(d.fileId)), generatedBy: users.find((u) => u.id === actor.userId)?.displayName ?? actor.role,
+      });
+      saveToDisk(new Blob([res.zip as BlobPart], { type: 'application/zip' }), res.name);
+      log('pack.export', branch, `${res.count} documents`);
+      setLast(res);
+      notify(`Visit pack ready: ${res.count} documents.`);
+    } catch { setErr('The pack could not be built. Try again.'); }
+    setBusy(false);
+  };
+
+  if (!allowed) return <Callout tone="info">Your role cannot export the visit pack.</Callout>;
+  return (
+    <div className="space-y-3">
+      <Card title={`Visit pack for ${branch}`} right={<Chip tone="sky">{plan.include.length} documents</Chip>}>
+        <p className="text-sm text-slate-700">One ZIP for the visiting team: the approved and verified documents of {branch} and the institute files, with an index of what each one is, who uploaded it and its SHA-256 fingerprint.</p>
+        <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-4">
+          <li className="rounded-md bg-navy-50 px-3 py-2"><span className="block text-xs text-slate-600">In the pack</span><strong className="text-lg text-navy">{plan.include.length}</strong><span className="block text-xs text-slate-600">{inst} institute, {plan.include.length - inst} {branch}</span></li>
+          <li className="rounded-md bg-slate-50 px-3 py-2"><span className="block text-xs text-slate-600">Still in review</span><strong className="text-lg text-slate-800">{plan.left.notApproved}</strong><span className="block text-xs text-slate-600">left out until approved</span></li>
+          <li className="rounded-md bg-slate-50 px-3 py-2"><span className="block text-xs text-slate-600">Marked personal data</span><strong className="text-lg text-slate-800">{plan.left.personalData}</strong><span className="block text-xs text-slate-600">never included</span></li>
+          <li className="rounded-md bg-slate-50 px-3 py-2"><span className="block text-xs text-slate-600">Hidden from visitors</span><strong className="text-lg text-slate-800">{plan.left.notVisible}</strong><span className="block text-xs text-slate-600">not for the pack</span></li>
+        </ul>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Btn onClick={() => void make()} loading={busy} disabled={plan.include.length === 0}><Package size={14} aria-hidden /> Download visit pack (ZIP)</Btn>
+          {plan.include.length === 0 && <span className="text-xs text-slate-600">Nothing is approved yet for this department.</span>}
+          <span className="text-xs text-slate-500">Switch the branch in the top bar to build another department's pack.</span>
+        </div>
+        {err && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{err}</p>}
+        {last && <Callout tone="ok" className="mt-3">Saved {last.name} with {last.count} documents, index.csv and README.txt.{last.missing.length > 0 && ` Left out because the stored file was missing: ${last.missing.join(', ')}.`}</Callout>}
+      </Card>
+    </div>
+  );
+}
+
 export default function Export() {
   return (
     <ModulePage
@@ -210,6 +266,7 @@ export default function Export() {
         { id: 'S13.2', label: 'Consistency checker', render: () => <Consistency /> },
         { id: 'S13.3', label: 'SAR table map', render: () => <SarMap /> },
         { id: 'S13.4', label: 'Export and publish', render: () => <ExportPublish /> },
+        { id: 'S13.5', label: 'Visit pack', render: () => <VisitPack />, readOnlyOk: true },
       ]}
     />
   );

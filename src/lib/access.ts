@@ -75,8 +75,8 @@ export interface Actor {
 export interface Target {
   /** The branch the document belongs to, or 'College' for institute-level files. */
   branch?: BranchId | 'College';
-  /** The office role that owns the file. */
-  officeRole?: RoleId;
+  /** The office role that owns the file. `null` means no office owns it (so no office role may touch it); leave it out only to ask a general question. */
+  officeRole?: RoleId | null;
   /** Professor id of the course owner. */
   faculty?: string;
   uploaderId?: string;
@@ -97,7 +97,9 @@ export function can(actor: Actor, action: Action, target?: Target): boolean {
     case 'branch': return target.branch === undefined || (target.branch !== 'College' && target.branch === actor.branch);
     case 'office': return target.officeRole === undefined || target.officeRole === actor.role;
     case 'own': {
-      if (target.faculty !== undefined && target.faculty === actor.person) return true;
+      // A professor's own courses are in their own department: the same person id in another department does not count.
+      const sameBranch = target.branch === undefined || (target.branch !== 'College' && target.branch === actor.branch);
+      if (target.faculty !== undefined && target.faculty === actor.person && sameBranch) return true;
       if (target.uploaderId !== undefined && target.uploaderId === actor.userId) return true;
       return action === 'doc.view' && !!target.departmentShared && target.branch === actor.branch;
     }

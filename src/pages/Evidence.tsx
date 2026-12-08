@@ -1,16 +1,17 @@
-import { Check, Minus, Upload } from 'lucide-react';
+import { Check, Minus } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { STATUS_LABEL, STATUS_TONE } from '../components/Drawer';
 import { ModulePage, Note, ScreenIntro } from '../components/Shell';
-import { Btn, Card, Chip, ProgressBar, Select, TextInput, cn, td, th } from '../components/ui';
+import { Btn, Card, Chip, ProgressBar, Select, cn, td, th } from '../components/ui';
+import { branchOfFile, liveDocs, yearState, type YearState } from '../lib/docs';
+import FileDetail from './EvidenceDetail';
 import { evidenceFor, fileScore, offsetName } from '../lib/model';
 import { CRITERIA, REGISTER, linkMatches, rowId, rowsFor, rubricParts } from '../lib/register';
 import { useModel, useStore } from '../store';
 import type { EvidenceFile, FileStatus } from '../types';
 
 const cov = (f: EvidenceFile) => f.coverage.filter(Boolean).length;
-const OWNERS = ['Registrar / HR', 'Registrar', 'HR', 'IQAC', 'T&P', 'Accounts', 'Librarian', 'HoD', 'HoD / Faculty', 'Faculty', 'Faculty / HoD', 'HoD / IQAC', 'Project coordinator', 'Admissions', 'Exam cell', 'Research cell', 'Lab in-charges'];
 
 function useFileRows() {
   const tier = useStore((s) => s.tier);
@@ -93,89 +94,6 @@ function Tracker() {
   );
 }
 
-function Detail() {
-  const data = useStore((s) => s.data);
-  const mutate = useStore((s) => s.mutate);
-  const notify = useStore((s) => s.notify);
-  const tier = useStore((s) => s.tier);
-  const [sp, setSp] = useSearchParams();
-  const rowsOf = useFileRows();
-  const id = sp.get('f') ?? data.files[0].id;
-  const idx = data.files.findIndex((f) => f.id === id);
-  const f = data.files[idx];
-  const [url, setUrl] = useState('');
-  const [years, setYears] = useState<[boolean, boolean, boolean]>([true, true, true]);
-  const [linkRow, setLinkRow] = useState('');
-  const linked = rowsOf(f);
-  const candidates = rowsFor(tier).filter((r) => !linked.includes(r));
-  const patch = (fn: (x: EvidenceFile) => void) => mutate((d) => { fn(d.files[idx]); });
-
-  const addEvidence = (name: string) => patch((x) => {
-    x.uploads.push(name);
-    x.evidence += 1;
-    x.coverage = x.coverage.map((c, i) => c || years[i]) as [boolean, boolean, boolean];
-    if (x.status === 'not_started' || x.status === 'stale') x.status = x.coverage.every(Boolean) ? 'uploaded' : 'in_progress';
-    else if (x.coverage.every(Boolean) && x.status === 'in_progress') x.status = 'uploaded';
-    x.updated = '20 Nov 2026';
-  });
-
-  return (
-    <>
-      <ScreenIntro id="S11.2" goal="Upload and review." />
-      <Select ariaLabel="Choose file" value={id} onChange={(v) => setSp({ s: 'S11.2', f: v })} options={data.files.map((x) => ({ value: x.id, label: `${x.id} · ${x.title.slice(0, 70)}` }))} className="max-w-full" />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={<span>{f.id} · {f.scope} file</span>} right={<Chip tone={STATUS_TONE[f.status]}>{STATUS_LABEL[f.status]}</Chip>}>
-          <p className="mb-3 text-sm text-slate-800">{f.title}</p>
-          <dl className="grid grid-cols-2 gap-2 text-sm">
-            <div><dt className="text-xs text-slate-600">Last updated</dt><dd>{f.updated}</dd></div>
-            <div><dt className="text-xs text-slate-600">Evidence items</dt><dd>{f.evidence}</dd></div>
-            <div><dt className="text-xs text-slate-600">Three-year coverage</dt><dd>{f.coverage.map((c, i) => `${offsetName(i + 1)} ${c ? '✓' : '✗'}`).join(' · ')}</dd></div>
-            <div>
-              <dt className="text-xs text-slate-600">Owner</dt>
-              <dd><Select ariaLabel="Assign owner" value={f.owner} onChange={(v) => patch((x) => { x.owner = v; })} options={[{ value: '', label: 'Unassigned' }, ...Array.from(new Set([...OWNERS, f.owner].filter(Boolean))).map((o) => ({ value: o, label: o }))]} /></dd>
-            </div>
-          </dl>
-          {f.note && <p className="mt-2 text-xs text-red-800">{f.note}</p>}
-          {f.uploads.length > 0 && <ul className="mt-3 list-disc pl-5 text-xs text-slate-700">{f.uploads.map((u, i) => <li key={i}>{u}</li>)}</ul>}
-        </Card>
-
-        <Card title="Actions">
-          <div className="space-y-3 text-sm">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-xs font-semibold text-slate-600">Years covered by this item:</span>
-              {[1, 2, 3].map((k) => (
-                <label key={k} className="flex items-center gap-1"><input type="checkbox" className="h-4 w-4 accent-[#2b5280]" checked={years[k - 1]} onChange={(e) => setYears((y) => y.map((v, i) => (i === k - 1 ? e.target.checked : v)) as [boolean, boolean, boolean])} />{offsetName(k)}</label>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Btn onClick={() => { addEvidence(`sample_document_${f.uploads.length + 1}.pdf (simulated upload)`); notify('Upload simulated; no file leaves your browser.'); }}><Upload size={14} aria-hidden /> Upload file</Btn>
-              <Btn variant="outline" disabled={f.status === 'not_started'} onClick={() => { patch((x) => { x.status = 'reviewed'; x.updated = '20 Nov 2026'; }); notify(`${f.id} marked reviewed.`); }}>Mark reviewed</Btn>
-            </div>
-            <div className="flex gap-2"><TextInput ariaLabel="Link URL" value={url} onChange={setUrl} placeholder="https://… (link URL)" /><Btn variant="outline" disabled={!url} onClick={() => { addEvidence(`Link: ${url}`); setUrl(''); }}>Link URL</Btn></div>
-            <label className="block text-xs font-semibold text-slate-600">Note
-              <textarea aria-label="Note" rows={2} value={f.note} onChange={(e) => patch((x) => { x.note = e.target.value; })} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm font-normal focus:border-sky focus:outline-none focus:ring-1 focus:ring-sky" />
-            </label>
-          </div>
-        </Card>
-      </div>
-
-      <Card title={`Sub-criteria this file supports (Tier ${tier})`} pad={false}>
-        <table className="w-full"><thead><tr><th className={th}>Clause</th><th className={th}>Sub-criterion</th><th className={th}>Rubric parts supported</th></tr></thead>
-          <tbody>
-            {linked.map((r) => (
-              <tr key={rowId(r)}><td className={cn(td, 'font-semibold text-sky-700')}>{tier === 'II' ? r.ref2 : r.ref1}</td><td className={td}>{r.title}</td>
-                <td className={td}>{rubricParts(r, tier).map((p) => <Chip key={p.key} tone="sky" className="mr-1">{p.key} {p.marks}</Chip>)}</td></tr>
-            ))}
-          </tbody></table>
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 p-3 text-sm">
-          <Select ariaLabel="Link to sub-criterion" value={linkRow} onChange={setLinkRow} options={[{ value: '', label: 'Link to another sub-criterion…' }, ...candidates.map((r) => ({ value: rowId(r), label: `${tier === 'II' ? r.ref2 : r.ref1} ${r.title}`.slice(0, 80) }))]} className="max-w-md" />
-          <Btn size="sm" disabled={!linkRow} onClick={() => { patch((x) => { x.links.push(`id:${linkRow}`); }); setLinkRow(''); notify('Linked: sub-criterion evidence completeness and the dashboard have updated.'); }}>Link</Btn>
-        </div>
-      </Card>
-    </>
-  );
-}
-
 function Slots() {
   const data = useStore((s) => s.data);
   const tier = useStore((s) => s.tier);
@@ -234,13 +152,82 @@ function Alerts() {
   );
 }
 
+const YEAR_CELL: Record<YearState, { label: string; tone: 'green' | 'sky' | 'slate' | 'amber' | 'red' }> = {
+  verified: { label: 'Verified', tone: 'green' },
+  submitted: { label: 'Submitted', tone: 'sky' },
+  draft: { label: 'Draft', tone: 'slate' },
+  outdated: { label: 'Outdated', tone: 'amber' },
+  missing: { label: 'Missing', tone: 'red' },
+};
+
+/** S11.5: every file against the three years NBA looks at. Click a cell to open that file. */
+function YearGrid() {
+  const data = useStore((s) => s.data);
+  const branch = useStore((s) => s.branch);
+  const documents = useStore((s) => s.documents);
+  const [, setSp] = useSearchParams();
+  const [scope, setScope] = useState<'All' | 'Institute' | 'Program'>('All');
+  const [gapsOnly, setGapsOnly] = useState(false);
+
+  const rows = data.files
+    .filter((f) => scope === 'All' || f.scope === scope)
+    .map((f) => {
+      const live = liveDocs(documents, f.id, branchOfFile(f, branch));
+      return { f, cells: [1, 2, 3].map((y) => yearState(live, y)) };
+    })
+    .filter((r) => !gapsOnly || r.cells.some((c) => c !== 'verified'));
+  const all = data.files.length * 3;
+  const done = data.files.flatMap((f) => { const live = liveDocs(documents, f.id, branchOfFile(f, branch)); return [1, 2, 3].map((y) => yearState(live, y)); });
+  const count = (s: YearState) => done.filter((c) => c === s).length;
+
+  return (
+    <>
+      <ScreenIntro id="S11.5" goal="Each file against CAYm1, CAYm2 and CAYm3: what is verified, submitted or missing." />
+      <Card title={`${all} cells`}>
+        <ul className="flex flex-wrap gap-3 text-sm">
+          {(Object.keys(YEAR_CELL) as YearState[]).map((s) => (
+            <li key={s} className="flex items-center gap-1.5"><Chip tone={YEAR_CELL[s].tone}>{YEAR_CELL[s].label}</Chip><strong>{count(s)}</strong></li>
+          ))}
+        </ul>
+      </Card>
+      <Card
+        title={`Files (${rows.length})`}
+        right={
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <Select ariaLabel="Scope filter" value={scope} onChange={setScope} options={[{ value: 'All' as const, label: 'All files' }, { value: 'Institute' as const, label: 'Institute' }, { value: 'Program' as const, label: 'Program' }]} />
+            <label className="flex items-center gap-1.5"><input type="checkbox" className="h-4 w-4 accent-[#2b5280]" checked={gapsOnly} onChange={(e) => setGapsOnly(e.target.checked)} /> Only files with something missing or unverified</label>
+          </div>
+        }
+        pad={false}
+      >
+        <div className="max-h-[600px] overflow-auto">
+          <table className="w-full min-w-[760px]">
+            <thead className="sticky top-0"><tr>{['File', 'Title', 'Owner', 'CAYm1', 'CAYm2', 'CAYm3'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+            <tbody>
+              {rows.map(({ f, cells }) => (
+                <tr key={f.id} className="cursor-pointer hover:bg-sky-50" onClick={() => setSp({ s: 'S11.2', f: f.id })}>
+                  <td className={cn(td, 'font-bold text-sky-700')}>{f.id}</td>
+                  <td className={cn(td, 'max-w-[300px]')}>{f.title}</td>
+                  <td className={td}>{f.owner || <Chip tone="red">Unassigned</Chip>}</td>
+                  {cells.map((c, i) => <td key={i} className={td}><Chip tone={YEAR_CELL[c].tone}>{YEAR_CELL[c].label}</Chip></td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </>
+  );
+}
+
 export default function Evidence() {
   return (
     <ModulePage
       id="M11"
       screens={[
         { id: 'S11.1', label: 'File tracker', render: () => <Tracker /> },
-        { id: 'S11.2', label: 'File detail', render: () => <Detail /> },
+        { id: 'S11.2', label: 'File detail', render: () => <FileDetail /> },
+        { id: 'S11.5', label: 'Year grid', render: () => <YearGrid /> },
         { id: 'S11.3', label: 'Evidence slots', render: () => <Slots /> },
         { id: 'S11.4', label: 'Stale and missing alerts', render: () => <Alerts /> },
       ]}

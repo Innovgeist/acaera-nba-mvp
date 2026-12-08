@@ -5,7 +5,7 @@ import { Btn, Card, Chip, EmptyState, PageHeader, RealityTag, SampleChip, Select
 import { BRANCHES } from '../data/branches';
 import { roleById } from '../lib/modules';
 import { isOffice } from '../lib/offices';
-import { countBy, dueLabel, useTasks, type Task, type TaskStatus } from '../lib/tasks';
+import { countBy, dueLabel, recipientOf, useTasks, type Task, type TaskStatus } from '../lib/tasks';
 import { useStore } from '../store';
 import type { BranchId } from '../types';
 
@@ -16,10 +16,17 @@ export function DueChip({ t }: { t: Task }) {
   return <Chip tone={TONE[t.status]} title={STATUS_TEXT[t.status]}>{t.status === 'overdue' ? '! ' : ''}{dueLabel(t.days)}</Chip>;
 }
 
-/** Notification stub: this is where the real notification system plugs in later. */
+/** Sends a real in-app reminder to whoever the task is waiting on. It appears in their bell and inbox. */
 export function useNotify() {
   const notify = useStore((s) => s.notify);
-  return (t: Task) => notify(`Reminder to ${t.holder} queued (demo only). Real notifications come in a later phase.`);
+  const remind = useStore((s) => s.remind);
+  const users = useStore((s) => s.users);
+  return (t: Task) => {
+    const to = recipientOf(t, users);
+    if (!to) { notify(`No account found for ${t.holder}, so no reminder was sent.`); return; }
+    remind(to.id, `${t.title}${t.days < 0 ? ` (${-t.days} day${t.days === -1 ? '' : 's'} overdue)` : ''}`, t.path, t.branch === 'College' ? undefined : t.branch);
+    notify(`Reminder sent to ${to.displayName}. It is in their bell.`);
+  };
 }
 
 export function useOpenTask() {
@@ -34,7 +41,7 @@ export function useOpenTask() {
 }
 
 type GroupBy = 'holder' | 'branch' | 'type' | 'course';
-const KIND_LABEL: Record<Task['kind'], string> = { file: 'Evidence file', course: 'Course marks', outcome: 'Outcome below target', gate: 'Award gate' };
+const KIND_LABEL: Record<Task['kind'], string> = { file: 'Evidence file', course: 'Course marks', outcome: 'Outcome below target', gate: 'Award gate', request: 'Document request' };
 
 export default function Pending() {
   const { mine } = useTasks();
@@ -70,7 +77,7 @@ export default function Pending() {
       <PageHeader
         icon={<ListChecks size={18} className="text-sky-700" aria-hidden />}
         title={heading}
-        description={`Every item shows who it is waiting on and when it was due. ${r.switchBranch ? 'Use Notify to nudge the person. ' : ''}Real reminders will be sent by the notification system in a later phase.`}
+        description={`Every item shows who it is waiting on and when it was due. ${r.switchBranch ? 'Use Notify to nudge the person. ' : ''}Notify sends an in-app reminder to that person's bell (no email is sent in the prototype).`}
         tags={<><RealityTag tag="CONCEPT" /><SampleChip /></>}
       />
 

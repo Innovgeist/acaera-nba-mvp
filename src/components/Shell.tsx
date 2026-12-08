@@ -1,9 +1,11 @@
-import { AlertTriangle, ChevronDown, Home, HelpCircle, ListChecks, LogOut, UserCircle2, BookOpenCheck, ClipboardCheck, Download, FolderOpen, Gauge, GraduationCap, LayoutDashboard, Lock, Plug, Settings, ShieldCheck, Target, Users, Wrench, Eye, FlaskConical, Building2, Info } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AlertTriangle, Bell, ChevronDown, Inbox as InboxIcon, Home, HelpCircle, ListChecks, LogOut, UserCircle2, BookOpenCheck, ClipboardCheck, Download, FolderOpen, Gauge, GraduationCap, LayoutDashboard, Lock, Plug, Settings, ShieldCheck, Target, Users, Wrench, Eye, FlaskConical, Building2, Info } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { MODULES, MODULE_HELP, ROLES, canOpen, moduleById, roleById, type ModuleId, type ModuleMeta } from '../lib/modules';
 import { cayLabel, useCanEdit, useCurrentUser, useModel, useStore } from '../store';
 import { BRANCHES } from '../data/branches';
+import { ago } from '../lib/inbox';
+import { useInbox } from '../lib/useInbox';
 import { countBy, useTasks } from '../lib/tasks';
 import { NO_WHAT_IF } from '../lib/model';
 import { Btn, Callout, Chip, PageHeader, PageLoader, RealityTag, SampleChip, Select, Tabs, cn } from './ui';
@@ -30,6 +32,80 @@ const ICONS: Record<ModuleId, ReactNode> = {
   M9: <Wrench size={16} />, M10: <Building2 size={16} />, M11: <FolderOpen size={16} />, M12: <Eye size={16} />, M13: <Download size={16} />,
   M14: <Plug size={16} />, M15: <Lock size={16} />,
 };
+
+const NOTE_DOT: Record<string, string> = {
+  request: 'bg-sky-600', submitted: 'bg-sky-600', changes_requested: 'bg-amber-500', approved: 'bg-emerald-600', verified: 'bg-emerald-600',
+  comment: 'bg-slate-500', fulfilled: 'bg-emerald-600', reminder: 'bg-red-600', info: 'bg-slate-400',
+};
+
+/** The bell: latest messages for the signed-in person, newest first. Opening one marks it read and goes to the file. */
+function NotificationBell() {
+  const me = useCurrentUser();
+  const notifications = useStore((s) => s.notifications);
+  const { markRead, markAllRead, setBranch } = useStore.getState();
+  const role = useStore((s) => s.role);
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const mine = useMemo(() => (me ? notifications.filter((n) => n.toUserId === me.id).sort((a, b) => b.at.localeCompare(a.at)) : []), [notifications, me]);
+  const unread = mine.filter((n) => !n.readAt).length;
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+  if (!me) return null;
+
+  return (
+    <div ref={box} className="relative">
+      <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} onClick={() => setOpen((v) => !v)}
+        className="relative rounded-md p-1.5 text-navy hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky">
+        <Bell size={18} aria-hidden />
+        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[16px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-4 text-white">{unread > 99 ? '99+' : unread}</span>}
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-50 mt-1 w-[360px] max-w-[90vw] rounded-md border border-slate-200 bg-white shadow-lg">
+          <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 text-xs">
+            <span className="font-semibold text-navy">Notifications {unread > 0 && <span className="font-normal text-slate-500">({unread} unread)</span>}</span>
+            <button type="button" disabled={unread === 0} onClick={() => markAllRead()} className="font-semibold text-sky-700 hover:underline disabled:text-slate-400 disabled:no-underline">Mark all read</button>
+          </div>
+          {mine.length === 0 ? (
+            <p className="px-3 py-6 text-center text-sm text-slate-500">You are all caught up.</p>
+          ) : (
+            <ul className="max-h-[360px] overflow-y-auto">
+              {mine.slice(0, 15).map((n) => (
+                <li key={n.id}>
+                  <button type="button" role="menuitem" onClick={() => { markRead(n.id); if (n.branch && roleById(role).switchBranch) setBranch(n.branch); setOpen(false); nav(n.path); }}
+                    className={cn('flex w-full items-start gap-2 border-b border-slate-50 px-3 py-2 text-left text-xs hover:bg-slate-50 focus:outline-none focus-visible:bg-sky-50', !n.readAt && 'bg-sky-50/60')}>
+                    <span className={cn('mt-1 h-2 w-2 shrink-0 rounded-full', n.readAt ? 'bg-transparent' : NOTE_DOT[n.kind] ?? 'bg-sky-600')} aria-hidden />
+                    <span className="min-w-0 flex-1"><span className={cn('block', !n.readAt && 'font-semibold text-slate-900')}>{n.text}</span><span className="text-slate-500">{ago(n.at)}</span></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="border-t border-slate-100 px-3 py-2 text-xs">
+            <button type="button" onClick={() => { setOpen(false); nav('/inbox'); }} className="font-semibold text-sky-700 hover:underline">Open my inbox</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InboxLink() {
+  const box = useInbox();
+  return (
+    <NavLink to="/inbox" className={({ isActive }) => cn('flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky', isActive ? 'bg-navy-50 text-navy' : 'text-navy hover:bg-slate-100')}>
+      <InboxIcon size={16} aria-hidden /> Inbox
+      {box.actionCount > 0 && <span className="ml-auto rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white" title={`${box.actionCount} need your action`}>{box.actionCount}</span>}
+    </NavLink>
+  );
+}
 
 /** Who is signed in, with Switch user (demo shortcut) and Sign out. */
 function UserMenu() {
@@ -134,6 +210,7 @@ function TopBar() {
 
           <Select ariaLabel="Current academic year" value={cayStart} onChange={setCay} options={cayOptions} />
 
+          <NotificationBell />
           <UserMenu />
         </div>
       </div>
@@ -212,11 +289,13 @@ function SideNav() {
     <nav aria-label="Modules" className="sticky top-[78px] max-h-[calc(100vh-78px)] w-56 shrink-0 self-start overflow-y-auto border-r border-slate-200 bg-white p-3">
       {r.home && <NavLink to="/home" className={top}><Home size={16} aria-hidden /> My workspace</NavLink>}
       <PendingLink />
+      <InboxLink />
       {r.seesPlanned ? (
         <>
           {group('Overview', ['M1', 'M2', 'M0'])}
           {group('NBA criteria', ['M4', 'M6', 'M7'])}
           {group('Evidence and output', ['M11', 'M13'])}
+          {group('Administration', ['M15'])}
         </>
       ) : (
         group('Your tools', r.nav)
@@ -263,7 +342,7 @@ export function Layout() {
 
   if (!session) return <Navigate to="/signin" replace />;
   if (blocked) return <Navigate to={roleById(role).landing} replace />;
-  const pageName = MODULES.find((m) => m.path === pathname)?.name ?? (pathname === '/home' ? 'your workspace' : pathname === '/pending' ? 'pending actions' : pathname === '/guide' ? 'the demo guide' : 'the page');
+  const pageName = MODULES.find((m) => m.path === pathname)?.name ?? (pathname === '/home' ? 'your workspace' : pathname === '/pending' ? 'pending actions' : pathname === '/inbox' ? 'your inbox' : pathname === '/admin' ? 'administration' : pathname === '/guide' ? 'the demo guide' : 'the page');
   return (
     <div className="min-h-screen bg-paper">
       <TopBar />
@@ -288,6 +367,8 @@ export interface ScreenDef {
   id: string;
   label: string;
   render: () => ReactNode;
+  /** The screen works for read-only roles too (it only reads data or makes a download). */
+  readOnlyOk?: boolean;
 }
 
 /** Module header strip (name, reality tag, sample marker, last import), screen tabs and edit permission. */
@@ -328,13 +409,13 @@ export function ModulePage({ id, screens }: { id: ModuleId; screens: ScreenDef[]
           </span>
         </Callout>
       )}
-      {!canEdit && (
+      {!canEdit && !active.readOnlyOk && (
         <Callout tone="info">
           <span className="flex items-center gap-2"><Lock size={14} aria-hidden /> Read-only for the <strong>{roleLabel}</strong> role. Sign in as an IQAC Coordinator or the owner to edit.</span>
         </Callout>
       )}
 
-      <fieldset disabled={!canEdit} className="m-0 min-w-0 border-0 p-0" style={{ display: 'contents' }}>
+      <fieldset disabled={!canEdit && !active.readOnlyOk} className="m-0 min-w-0 border-0 p-0" style={{ display: 'contents' }}>
         <div className="mt-4 space-y-4" role="tabpanel" aria-labelledby={`tab-${active.id}`}>
           {active.render()}
         </div>

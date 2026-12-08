@@ -59,10 +59,19 @@ describe('scopes', () => {
     expect(can(prof, 'doc.view', { branch: 'IT', faculty: 'F-114', departmentShared: true })).toBe(false);
     expect(can(prof, 'doc.upload', { branch: 'CSE', faculty: 'F-021', departmentShared: true })).toBe(false);
   });
+  it('keeps a professor out of another department even for Faculty-owned files', () => {
+    const prof = a('faculty', { branch: 'CSE', person: 'F-014', userId: 'u-f014' });
+    expect(can(prof, 'doc.upload', { branch: 'IT', faculty: 'F-014' })).toBe(false);
+    expect(can(prof, 'doc.upload', { branch: 'College', faculty: 'F-014' })).toBe(false);
+    expect(can(prof, 'doc.upload', { branch: 'CSE', faculty: 'F-014' })).toBe(true);
+  });
   it('office scope keeps each office to its own files', () => {
     expect(can(a('library'), 'doc.upload', { branch: 'College', officeRole: 'library' })).toBe(true);
     expect(can(a('library'), 'doc.upload', { branch: 'College', officeRole: 'accounts' })).toBe(false);
     expect(can(a('accounts'), 'doc.view', { officeRole: 'library' })).toBe(false);
+  });
+  it('keeps offices out of files that no office owns', () => {
+    for (const r of OFFICE_ROLES) expect(can(a(r), 'doc.upload', { officeRole: null }), r).toBe(false);
   });
   it('visit scope shows only documents marked visible to the visiting team', () => {
     expect(can(a('consultant'), 'doc.view', { visitVisible: true })).toBe(true);

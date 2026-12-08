@@ -29,6 +29,18 @@ describe('the demo ships with every account state to show', () => {
   });
 });
 
+describe('professor IDs', () => {
+  it('must look like F-014 and belong to one account', async () => {
+    const { personProblem } = await import('../store');
+    expect(personProblem(base, 'F-040')).toBeNull();
+    expect(personProblem(base, 'Dr Sharma')).toMatch(/not a name/);
+    expect(personProblem(base, 'F-14')).not.toBeNull();
+    expect(personProblem(base, '')).not.toBeNull();
+    expect(personProblem(base, 'F-014')).toMatch(/already/);
+    expect(personProblem(base, 'F-014', 'u-f014')).toBeNull(); // keeping their own ID
+  });
+});
+
 describe('admin route', () => {
   it('is open to the roles that may see users or the audit trail, and to nobody else', () => {
     const open = ROLES.filter((r) => canOpen(r.id, '/admin')).map((r) => r.id).sort();

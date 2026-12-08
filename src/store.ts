@@ -148,6 +148,15 @@ const LOCK_MS = 30_000;
 const allBranches = (): Record<BranchId, DataState> =>
   Object.fromEntries(BRANCHES.map((b) => [b.id, branchData(b.id)])) as Record<BranchId, DataState>;
 
+/** Professors are known by pseudonym IDs (F-014), never by name, and one ID belongs to one account. */
+export function personProblem(users: User[], person: string | undefined, exceptUserId?: string): string | null {
+  const p = person?.trim();
+  if (!p) return 'Choose which professor ID this account is.';
+  if (!/^F-[0-9]{3}$/.test(p)) return 'Use a professor ID such as F-014 (letter F, a dash, three digits), not a name.';
+  if (users.some((u) => u.person === p && u.id !== exceptUserId)) return `${p} already has an account.`;
+  return null;
+}
+
 const norm = (email: string): string => email.trim().toLowerCase();
 
 export const useStore = create<UiState & Actions>()(
@@ -390,7 +399,7 @@ export const useStore = create<UiState & Actions>()(
           if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, message: 'Enter a valid email address.' };
           if (get().users.some((u) => u.email === email)) return { ok: false, message: 'A user with this email already exists.' };
           if ((input.role === 'hod' || input.role === 'faculty') && !input.branch) return { ok: false, message: 'Choose a department for this role.' };
-          if (input.role === 'faculty' && !input.person) return { ok: false, message: 'Choose which professor ID this account is.' };
+          if (input.role === 'faculty') { const m = personProblem(get().users, input.person); if (m) return { ok: false, message: m }; }
           const user: User = {
             id: `u-${randomHex(4)}`, email, displayName: input.displayName.trim() || email, role: input.role, branch: input.branch, person: input.person,
             status: 'invited', inviteCode: inviteCode(), createdBy: get().sessionUserId ?? 'system', createdAt: new Date().toISOString(),
@@ -421,7 +430,7 @@ export const useStore = create<UiState & Actions>()(
           const admins = get().users.filter((u) => u.role === 'iqac' && u.status === 'active');
           if (target.role === 'iqac' && input.role !== 'iqac' && admins.length <= 1) return { ok: false, message: 'At least one active IQAC Coordinator must remain.' };
           if ((input.role === 'hod' || input.role === 'faculty') && !input.branch) return { ok: false, message: 'Choose a department for this role.' };
-          if (input.role === 'faculty' && !input.person) return { ok: false, message: 'Choose which professor ID this account is.' };
+          if (input.role === 'faculty') { const m = personProblem(get().users, input.person, userId); if (m) return { ok: false, message: m }; }
           set((s) => {
             const u = s.users.find((x) => x.id === userId)!;
             const before = `${u.role}${u.branch ? '/' + u.branch : ''}`;

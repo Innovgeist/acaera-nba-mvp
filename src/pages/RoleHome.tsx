@@ -185,6 +185,9 @@ function FacultyHome() {
   return (
     <>
       <Tabs label="My courses" tabs={[{ key: 'all', label: `All my courses (${mineCourses.length})` }, ...mineCourses.map((c) => ({ key: c.code, label: c.code, sub: c.title }))]} active={sel} onChange={setSel} />
+      {mineCourses.length === 0 && (
+        <Card><EmptyState title="No courses are assigned to you yet" hint="Courses come from the department's course list. Ask your Head of Department or the IQAC Coordinator to assign your courses. You can still open the Inbox and the Evidence Vault." /></Card>
+      )}
       {shown.map((c) => {
         const r = res[data.courses.indexOf(c)];
         const items = mine.filter((t) => t.courseCode === c.code);

@@ -238,6 +238,8 @@ export default function FileDetail() {
               <ShieldCheck size={14} aria-hidden /> Verify {verifiable > 0 ? `${verifiable} waiting` : 'all'}
             </Btn>
             {verifyWhy && <span className="text-xs text-slate-500">{verifyWhy}</span>}
+            {!verifyWhy && waiting > 0 && verifiable === 0 && <span className="text-xs text-slate-600">You uploaded {waiting === 1 ? 'this document' : 'these documents'}, so someone else has to verify {waiting === 1 ? 'it' : 'them'}.</span>}
+            {!verifyWhy && waiting === 0 && <span className="text-xs text-slate-500">Nothing is waiting for verification.</span>}
           </div>
         </Card>
 

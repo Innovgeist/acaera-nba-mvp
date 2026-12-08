@@ -8,16 +8,20 @@ import { useModel } from '../store';
 import { moduleWeight } from './Planned';
 
 const GLOSSARY: [string, string][] = [
-  ['NBA', 'National Board of Accreditation: the body that accredits engineering programs in India.'],
+  ['NBA', 'National Board of Accreditation. The body that accredits engineering programmes.'],
   ['SAR', 'Self-Assessment Report: the document a college submits to NBA.'],
   ['DCS', 'Data Capturing Sheet: the numbers part of the SAR.'],
-  ['Tier I / Tier II', 'Two NBA evaluation formats. The college chooses one; marks and clause numbers differ.'],
-  ['CAY', 'Current Academic Year. CAY-1 and CAY-2 are the two years before it.'],
-  ['CO / PO / PSO', 'Course Outcome / Programme Outcome / Programme Specific Outcome: what students should be able to do.'],
-  ['Attainment', 'How well students actually reached an outcome, from assessment marks.'],
-  ['SFR', 'Student-Faculty Ratio.'],
-  ['PhD gate', 'NBA expects at least 30% of faculty to hold a PhD for the top award path.'],
-  ['Grade Y / W / C', 'Criterion result bands shown as letters, never colour alone.'],
+  ['IQAC', 'Internal Quality Assurance Cell. Its Coordinator verifies evidence and runs the college side of accreditation.'],
+  ['CAY', 'Current Assessment Year. CAYm1 is the year before it, CAYm2 two years before, CAYm3 three years before. NBA file names use these codes.'],
+  ['Tier I / Tier II', 'The two NBA accreditation tiers. The scoring rules and fees differ between them.'],
+  ['Criterion', 'One of the nine areas NBA scores out of 1,000 marks in total.'],
+  ['Grade Y, C, W, D', 'Yes (75% or above), Conditional (60 to 75%), Weak (40 to 60%), Deficient (below 40%).'],
+  ['Gate', 'A rule that must be met for the 6-year or 3-year award, whatever the marks.'],
+  ['SFR', 'Student-faculty ratio. Lower is better.'],
+  ['CO, PO, PSO', 'Course outcome, programme outcome and programme-specific outcome. Attainment shows how well students met them.'],
+  ['Verified', 'The IQAC Coordinator has checked the document. A file is Verified when all its documents are.'],
+  ['Pending actions / Inbox', 'Pending actions lists every open item in the college and who it waits on. The Inbox lists only what waits on you.'],
+  ['Visit pack', 'A ZIP of approved and verified documents for the visiting team. Personal data is never included.'],
 ];
 
 export default function Guide() {
@@ -116,7 +120,7 @@ export default function Guide() {
         All people and numbers are made up. No student names or PAN numbers appear anywhere.
       </Callout>
 
-      <Card title="Plain-English glossary">
+      <Card title="Plain-English glossary: words you will see">
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
           {GLOSSARY.map(([k, v]) => (
             <div key={k}><dt className="text-sm font-semibold text-navy">{k}</dt><dd className="text-xs text-slate-700">{v}</dd></div>

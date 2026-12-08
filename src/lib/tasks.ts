@@ -66,6 +66,9 @@ const FILE_STATE: Record<string, { label: string; late: number }> = {
   stale: { label: 'Needs refresh', late: 4 },
 };
 
+/** One name per person in the lists: a Head of Department is always "Head of Department", a professor is "Professor F-014". */
+const holderName = (u?: User): string => (!u ? 'Unassigned' : u.role === 'hod' ? 'Head of Department' : u.role === 'faculty' && u.person ? `Professor ${u.person}` : u.role === 'iqac' ? 'IQAC' : u.displayName);
+
 const roleToHolder = (role?: string): HolderRole => (role === 'faculty' ? 'faculty' : role === 'hod' ? 'hod' : role === 'iqac' ? 'iqac' : 'office');
 
 export function tasksFor(
@@ -86,7 +89,7 @@ export function tasksFor(
     add({
       id: `req:${r.id}`, branch: r.branch, kind: 'request', title: `Provide ${f.id}: ${shortTitle(f)}`,
       detail: `${yearsLabel(r.years)} · asked by ${creator?.displayName ?? 'someone'}${r.note ? ` · ${r.note}` : ''}`,
-      holder: assignee?.displayName ?? 'Unassigned', holderRole: roleToHolder(assignee?.role), professorId: assignee?.person, assigneeId: r.assigneeId,
+      holder: holderName(assignee), holderRole: roleToHolder(assignee?.role), professorId: assignee?.person, assigneeId: r.assigneeId,
       days: daysUntil(r.due, now), path: fileLink(f.id),
     });
   });
@@ -115,7 +118,7 @@ export function tasksFor(
         id: `course:${key}`, branch, kind: 'course', courseCode: c.code, professorId: pid,
         title: `${c.code} ${c.title}: enter remaining marks`,
         detail: `${c.assessed} of ${c.roll} students assessed. Attainment is held back as DRAFT until the sheet is complete.`,
-        holder: c.faculty, holderRole: 'faculty', days: dueDays(key, 3), path: '/attainment',
+        holder: `Professor ${pid}`, holderRole: 'faculty', days: dueDays(key, 3), path: '/attainment',
       });
     } else {
       r.cos.filter((co) => co.status !== 'met').forEach((co) => {
@@ -124,7 +127,7 @@ export function tasksFor(
           id: `outcome:${key}`, branch, kind: 'outcome', courseCode: c.code, professorId: pid,
           title: `${c.code} ${co.id} is below target: plan an improvement action`,
           detail: `Attainment level ${co.level} against a target of ${data.att.target}.`,
-          holder: c.faculty, holderRole: 'faculty', days: dueDays(key, 0), path: '/attainment',
+          holder: `Professor ${pid}`, holderRole: 'faculty', days: dueDays(key, 0), path: '/attainment',
         });
       });
     }

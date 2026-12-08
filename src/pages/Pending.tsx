@@ -78,7 +78,7 @@ export default function Pending() {
       <PageHeader
         icon={<ListChecks size={18} className="text-sky-700" aria-hidden />}
         title={heading}
-        description={`Every item shows who it is waiting on and when it was due. ${r.switchBranch ? 'Use Notify to nudge the person. ' : ''}Notify sends an in-app reminder to that person's bell (no email is sent in the prototype).`}
+        description={`Every open item, with who it is waiting on and when it was due. Your Inbox shows only what is waiting on you personally. ${r.switchBranch ? 'Use Notify to nudge the person. ' : ''}Notify sends an in-app reminder to that person's bell (no email is sent in the prototype).`}
         tags={<><RealityTag tag="CONCEPT" /><SampleChip /></>}
       />
 

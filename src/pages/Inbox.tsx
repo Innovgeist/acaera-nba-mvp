@@ -118,7 +118,7 @@ export default function Inbox() {
       <PageHeader
         icon={<InboxIcon size={18} className="text-sky-700" aria-hidden />}
         title="Your inbox"
-        description={`${box.actionCount === 0 ? 'Nothing needs your action right now.' : `${box.actionCount} thing${box.actionCount === 1 ? '' : 's'} need${box.actionCount === 1 ? 's' : ''} your action.`} Reviews, requests and changes asked of you, and what you have uploaded.`}
+        description={`${box.actionCount === 0 ? 'Nothing needs your action right now.' : `${box.actionCount} thing${box.actionCount === 1 ? '' : 's'} need${box.actionCount === 1 ? 's' : ''} your action.`} Reviews, requests and changes asked of you, and what you have uploaded. Pending actions shows every open item in the college and who it is waiting on.`}
         tags={<><RealityTag tag="CONCEPT" /><SampleChip /></>}
       />
       <Tabs<Tab> label="Inbox" active={tab} onChange={setTab} tabs={tabs.map((t) => ({ key: t.key, label: `${t.label} (${t.n})` }))} />

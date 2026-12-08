@@ -255,7 +255,7 @@ function PendingLink() {
   return (
     <NavLink to="/pending" className={({ isActive }) => cn('flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky', isActive ? 'bg-navy-50 text-navy' : 'text-navy hover:bg-slate-100')}>
       <ListChecks size={16} aria-hidden /> {watching ? 'Pending (overview)' : 'Pending actions'}
-      {!watching && c.overdue > 0 && <span className="ml-auto rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white" title={`${c.overdue} overdue`}>{c.overdue}</span>}
+      {!watching && c.overdue > 0 && <span className="ml-auto rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white" title={`${c.overdue} overdue of ${c.total} items`}>{c.overdue} overdue</span>}
     </NavLink>
   );
 }
@@ -316,8 +316,17 @@ function SideNav() {
   );
 }
 
+const TOAST_MS = 5000;
+
 function Toast() {
   const toast = useStore((s) => s.toast);
+  // A message stays long enough to read, then goes. A newer message restarts the timer.
+  useEffect(() => {
+    if (!toast) return;
+    const id = toast.id;
+    const t = setTimeout(() => { if (useStore.getState().toast?.id === id) useStore.setState({ toast: null }); }, TOAST_MS);
+    return () => clearTimeout(t);
+  }, [toast]);
   if (!toast) return null;
   return (
     <div key={toast.id} role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 animate-fadeIn rounded-md bg-navy px-4 py-2 text-sm text-white shadow-lg">
@@ -332,7 +341,8 @@ export function Layout() {
   const { pathname } = useLocation();
   const session = useStore((st) => st.session);
   const blocked = !!session && !canOpen(role, pathname);
-  useEffect(() => { if (blocked) notify("That area is not part of this role's workspace."); }, [blocked, notify]);
+  // Landing on the generic entry address with another person's session (for example just after switching users) is not worth a warning: it simply opens that person's own home.
+  useEffect(() => { if (blocked && pathname !== '/' && pathname !== '/home') notify("That area is not part of this role's workspace."); }, [blocked, notify, pathname]);
 
   // Page-to-page navigation shows the loader for NAV_DELAY_MS. Tab switches stay on the same path, so they are never delayed.
   const [shown, setShown] = useState(pathname);
@@ -396,7 +406,7 @@ export function ModulePage({ id, screens }: { id: ModuleId; screens: ScreenDef[]
         <div className="mt-2">
           <Tabs
             label={`${meta.name} screens`}
-            tabs={screens.map((s) => ({ key: s.id, label: s.label, sub: s.id }))}
+            tabs={screens.map((s) => ({ key: s.id, label: s.label }))}
             active={active.id}
             onChange={(k) => setSp({ s: k }, { replace: true })}
           />

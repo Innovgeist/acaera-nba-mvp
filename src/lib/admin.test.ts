@@ -227,3 +227,18 @@ describe('review rules and department rules', () => {
     expect(users.every((u) => !!u.lastSignIn && Date.parse(u.lastSignIn) < now && now - Date.parse(u.lastSignIn) < 8 * 86_400_000)).toBe(true);
   }, 60_000);
 });
+
+describe('plain names in the pending lists', () => {
+  it('names each holder once: the Head of Department and professors by role and ID', async () => {
+    await st().resetDemo();
+    const { tasksFor } = await import('./tasks');
+    const { deriveModel } = await import('./model');
+    const s = st();
+    const tasks = BRANCHES.flatMap((b, i) => { const d = b.id === s.branch ? s.data : s.stash[b.id]; return tasksFor(b.id, d, deriveModel(d, s.tier), i === 0, s.requests, s.users); });
+    const holders = new Set(tasks.map((t) => t.holder));
+    expect([...holders].filter((h) => /^Head of Department,/.test(h))).toEqual([]);
+    expect([...holders].filter((h) => /^Faculty F-/.test(h))).toEqual([]);
+    expect(holders.has('Head of Department')).toBe(true);
+    expect([...holders].some((h) => /^Professor F-\d{3}$/.test(h))).toBe(true);
+  }, 60_000);
+});

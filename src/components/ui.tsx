@@ -94,6 +94,16 @@ export function GradeChip({ grade, size = 'md' }: { grade: Grade; size?: 'sm' | 
   );
 }
 
+/** One visible line explaining the grade letters, so nobody has to hover to learn what Y, C, W and D mean. */
+export function GradeLegend({ className }: { className?: string }) {
+  return (
+    <p className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600', className)}>
+      <span className="font-semibold text-slate-700">Grades:</span>
+      {(['Y', 'C', 'W', 'D'] as Grade[]).map((g) => <span key={g} className="inline-flex items-center gap-1"><GradeChip grade={g} size="sm" /> {GRADE_WORD[g]}</span>)}
+    </p>
+  );
+}
+
 const SOURCE_STYLE: Record<SourceKind, string> = {
   CALC: 'bg-navy text-white',
   MIXED: 'bg-sky-100 text-sky-800 border border-sky-200',

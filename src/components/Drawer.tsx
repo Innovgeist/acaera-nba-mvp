@@ -8,7 +8,7 @@ import { useModel, useStore } from '../store';
 import { Chip, ProgressBar, SourceBadge, cn, fmt1 } from './ui';
 
 const STATUS_LABEL: Record<string, string> = {
-  not_started: 'Not started', in_progress: 'In progress', uploaded: 'Uploaded', reviewed: 'Reviewed', stale: 'Stale',
+  not_started: 'Not started', in_progress: 'In progress', uploaded: 'Uploaded', reviewed: 'Verified', stale: 'Stale',
 };
 const STATUS_TONE: Record<string, 'slate' | 'amber' | 'sky' | 'green' | 'red'> = {
   not_started: 'slate', in_progress: 'amber', uploaded: 'sky', reviewed: 'green', stale: 'red',

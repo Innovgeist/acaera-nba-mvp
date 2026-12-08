@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { AwardPanel, GateList, ScoreRing, StackBar } from '../components/blocks';
 import { STATUS_LABEL } from '../components/Drawer';
 import { ModulePage, Note, ScreenIntro } from '../components/Shell';
-import { Btn, Card, Chip, GradeChip, ProgressBar, SourceBadge, Tip, cn, fmt, fmt1 } from '../components/ui';
+import { Btn, Card, Chip, GradeChip, GradeLegend, ProgressBar, SourceBadge, Tip, cn, fmt, fmt1 } from '../components/ui';
 import { NumInput } from '../components/ui';
 import { baselineModel, topRisks } from '../lib/model';
 import { rubricParts } from '../lib/register';
@@ -84,6 +84,7 @@ function Home() {
             <span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-slate-300" />Still missing</span>
           </p>
         </div>
+        <GradeLegend className="mb-2" />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {m.criteria.map((c) => {
             const prog = c.id === 9 ? c.rows.find((r) => r.row.ref2 === '9.8') : undefined;

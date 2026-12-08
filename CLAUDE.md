@@ -85,3 +85,9 @@ See "Assumptions" in `docs/REFERENCE.md` (success-rate base 118/116, 5.4 provisi
 - Professor course checklist: `lib/checklist.ts` (P.5, P.14, P.13, P.15 from the person's own documents), shown per course in `FacultyHome`.
 - Demo guide: `lib/journeys.ts` (journeys A-G, tested against real seeded accounts) rendered by `pages/Guide.tsx`. Keep journeys in sync when flows change.
 - `pack.test.ts` covers zip, pack, checklist and journeys.
+
+## UI audit fixes (after phase E)
+- Toasts disappear after 5 s (`Toast` in Shell). Landing on `/` or `/home` with a role that lacks it redirects silently (no warning toast).
+- File status wording is "Verified" (was "Reviewed"); `GradeLegend` shows Y/C/W/D on the dashboard; evidence year columns show the academic year under the CAYm code; the Guide glossary covers NBA, IQAC, CAY, grades, gates, Verified, Pending vs Inbox.
+- Pending lists name holders once ("Head of Department", "Professor F-014"). Sidebar badge reads "N overdue". Screen codes (S1.1 etc.) are not shown on tabs.
+- Still open from the audit: phone/narrow layout, hiding Tier/Year controls for roles that do not own them (needs a decision), Consultant landing and Inbox, Librarian menu check.

@@ -271,7 +271,7 @@ export default function RoleHome() {
       <PageHeader
         icon={<ClipboardList size={18} className="text-sky-700" aria-hidden />}
         title={title}
-        description={<>What matters to you: {r.cares}. <span className="inline-flex items-center gap-1 text-xs text-slate-500"><CheckCircle2 size={12} aria-hidden /> {r.scope}</span></>}
+        description={<>{r.cares}. <span className="inline-flex items-center gap-1 text-xs text-slate-500"><CheckCircle2 size={12} aria-hidden /> {r.scope}</span></>}
         tags={<><RealityTag tag="CONCEPT" /><SampleChip /></>}
       />
       {body}

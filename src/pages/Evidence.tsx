@@ -6,12 +6,18 @@ import { ModulePage, Note, ScreenIntro } from '../components/Shell';
 import { Btn, Card, Chip, ProgressBar, Select, cn, td, th } from '../components/ui';
 import { branchOfFile, liveDocs, yearState, type YearState } from '../lib/docs';
 import FileDetail from './EvidenceDetail';
-import { evidenceFor, fileScore, offsetName } from '../lib/model';
+import { evidenceFor, fileScore, offsetName, yearLabel } from '../lib/model';
 import { CRITERIA, REGISTER, linkMatches, rowId, rowsFor, rubricParts } from '../lib/register';
 import { useModel, useStore } from '../store';
 import type { EvidenceFile, FileStatus } from '../types';
 
 const cov = (f: EvidenceFile) => f.coverage.filter(Boolean).length;
+
+/** Year column header: the NBA code (used in file names) with the real academic year under it. */
+function YearHead({ k }: { k: number }) {
+  const cayStart = useStore((x) => x.cayStart);
+  return <th className={th} title={`${offsetName(k)}: the assessment year ${k} before the current one`}>{offsetName(k)}<span className="block text-[10px] font-normal text-slate-600">{yearLabel(cayStart, k)}</span></th>;
+}
 
 function useFileRows() {
   const tier = useStore((s) => s.tier);
@@ -70,7 +76,7 @@ function Tracker() {
         >
           <div className="max-h-[560px] overflow-auto">
             <table className="w-full min-w-[980px]">
-              <thead className="sticky top-0"><tr>{['File', 'Title', 'Sub-criteria', 'Owner', 'Status', 'CAYm1', 'CAYm2', 'CAYm3', 'Updated', 'Evidence'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+              <thead className="sticky top-0"><tr>{['File', 'Title', 'Sub-criteria', 'Owner', 'Status', 'CAYm1', 'CAYm2', 'CAYm3', 'Updated', 'Evidence'].map((h) => (h.startsWith('CAYm') ? <YearHead key={h} k={Number(h.slice(4))} /> : <th key={h} className={th}>{h}</th>))}</tr></thead>
               <tbody>
                 {files.map((f) => (
                   <tr key={f.id} className="cursor-pointer hover:bg-sky-50" onClick={() => setSp({ s: 'S11.2', f: f.id })}>
@@ -202,7 +208,7 @@ function YearGrid() {
       >
         <div className="max-h-[600px] overflow-auto">
           <table className="w-full min-w-[760px]">
-            <thead className="sticky top-0"><tr>{['File', 'Title', 'Owner', 'CAYm1', 'CAYm2', 'CAYm3'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+            <thead className="sticky top-0"><tr>{['File', 'Title', 'Owner', 'CAYm1', 'CAYm2', 'CAYm3'].map((h) => (h.startsWith('CAYm') ? <YearHead key={h} k={Number(h.slice(4))} /> : <th key={h} className={th}>{h}</th>))}</tr></thead>
             <tbody>
               {rows.map(({ f, cells }) => (
                 <tr key={f.id} className="cursor-pointer hover:bg-sky-50" onClick={() => setSp({ s: 'S11.2', f: f.id })}>

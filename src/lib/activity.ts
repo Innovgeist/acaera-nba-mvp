@@ -90,7 +90,9 @@ const REQUEST_DUE = [-5, -2, 1, 3, 6, 10, 15, -9, 4];
 export function seedActivity({ docs, users, files, now = new Date() }: SeedActivityInput): SeedActivity {
   const at = (daysAgo: number, hour = 10): string => {
     const base = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-    return new Date(base - daysAgo * DAY + hour * 3_600_000).toISOString();
+    const t = base - daysAgo * DAY + hour * 3_600_000;
+    // Early in the day "today at 11:00" has not happened yet: move such events into the last few hours, keeping their order.
+    return new Date(t < now.getTime() ? t : now.getTime() - (24 - hour) * 600_000).toISOString();
   };
   const have = new Set(users.map((u) => u.id));
   const label = (id: string) => users.find((u) => u.id === id)?.displayName ?? 'Someone';

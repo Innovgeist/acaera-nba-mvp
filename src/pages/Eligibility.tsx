@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActionQueue, AwardPanel } from '../components/blocks';
 import { ModulePage, Note, ScreenIntro } from '../components/Shell';
-import { Btn, Callout, Card, Chip, Field, GateChip, NumInput, cn, fmt, td, th } from '../components/ui';
+import { Btn, Callout, Card, Chip, Field, GateChip, NumInput, cn, fmt, td, th, ScrollTable } from '../components/ui';
 import { yearHeader } from '../lib/model';
 import { useModel, useStore } from '../store';
 
@@ -17,7 +17,7 @@ function Checklist() {
     <>
       <ScreenIntro id="S2.1" goal="Reproduce the e-NBA pre-qualifier page with live status." />
       <Card title="Pre-qualifiers (Annexure I)" pad={false}>
-        <table className="w-full">
+        <ScrollTable className="w-full">
           <thead><tr><th className={th}>#</th><th className={th}>Condition</th><th className={th}>Required</th><th className={th}>Status and computed value</th></tr></thead>
           <tbody>
             {m.pq.map((g) => (
@@ -29,7 +29,7 @@ function Checklist() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </ScrollTable>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -41,7 +41,7 @@ function Checklist() {
         </Card>
 
         <Card title="PQ3 inputs: regular Professors / Associates with PhD">
-          <table className="w-full">
+          <ScrollTable className="w-full">
             <thead><tr><th className={th}>Year</th><th className={th}>Professors</th><th className={th}>Associates</th><th className={th}>Total</th><th className={th}>Needed</th></tr></thead>
             <tbody>
               {[{ k: 0, r: c.paCay }, { k: 1, r: c.paCaym1 }].map(({ k, r }) => (
@@ -54,7 +54,7 @@ function Checklist() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </ScrollTable>
           <Note>Case 2 applies: {allied} allied UG program(s) share the department, so the base rule (2 Professors, or 1 Professor + 1 Associate) plus {allied} more Professor/Associate with PhD is needed in both years.</Note>
         </Card>
       </div>

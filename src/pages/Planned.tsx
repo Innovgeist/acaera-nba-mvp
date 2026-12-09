@@ -1,6 +1,6 @@
 import { CalendarClock, ListChecks, Scale } from 'lucide-react';
 import { useParams } from 'react-router-dom';
-import { Callout, Card, Chip, PageHeader, ProgressBar, RealityTag, SampleChip, cn, fmt1, td, tdNum, th } from '../components/ui';
+import { Callout, Card, Chip, PageHeader, ProgressBar, RealityTag, SampleChip, cn, fmt1, td, tdNum, th, ScrollTable } from '../components/ui';
 import type { Model } from '../lib/model';
 import { MODULES, MODULE_SUMMARY, type ModuleId, type ModuleMeta } from '../lib/modules';
 import { useModel } from '../store';
@@ -62,8 +62,8 @@ export default function Planned() {
 
       {shown.length > 0 && (
         <Card title="Sub-criteria it will cover" pad={false}>
-          <table className="w-full"><thead><tr><th className={th}>Clause</th><th className={th}>Sub-criterion</th><th className={cn(th, 'text-right')}>Max</th><th className={cn(th, 'text-right')}>Sample marks</th></tr></thead>
-            <tbody>{shown.map((r) => <tr key={r.id}><td className={cn(td, 'font-semibold text-sky-700')}>{r.clause}</td><td className={td}>{r.title}</td><td className={tdNum}>{r.max}</td><td className={tdNum}>{fmt1(r.marks)}</td></tr>)}</tbody></table>
+          <ScrollTable className="w-full"><thead><tr><th className={th}>Clause</th><th className={th}>Sub-criterion</th><th className={cn(th, 'text-right')}>Max</th><th className={cn(th, 'text-right')}>Sample marks</th></tr></thead>
+            <tbody>{shown.map((r) => <tr key={r.id}><td className={cn(td, 'font-semibold text-sky-700')}>{r.clause}</td><td className={td}>{r.title}</td><td className={tdNum}>{r.max}</td><td className={tdNum}>{fmt1(r.marks)}</td></tr>)}</tbody></ScrollTable>
         </Card>
       )}
     </div>

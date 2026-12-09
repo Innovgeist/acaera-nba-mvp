@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { STATUS_LABEL, STATUS_TONE } from '../components/Drawer';
 import { ModulePage, Note, ScreenIntro } from '../components/Shell';
-import { Btn, Card, Chip, ProgressBar, Select, cn, td, th } from '../components/ui';
+import { Btn, Card, Chip, ProgressBar, Select, cn, td, th, ScrollTable } from '../components/ui';
 import { branchOfFile, liveDocs, yearState, type YearState } from '../lib/docs';
 import FileDetail from './EvidenceDetail';
 import { evidenceFor, fileScore, offsetName, yearLabel } from '../lib/model';
@@ -115,11 +115,11 @@ function Slots() {
       <ScreenIntro id="S11.3" goal="Reusable evidence slots on every sub-criterion." />
       <Card title="Slots for one sub-criterion">
         <Select ariaLabel="Sub-criterion" value={rid} onChange={setRid} options={rows.map((r) => ({ value: rowId(r), label: `${tier === 'II' ? r.ref2 : r.ref1} ${r.title}`.slice(0, 90) }))} className="mb-3 max-w-full" />
-        <table className="w-full"><thead><tr><th className={th}>Slot (exhibit to be observed)</th><th className={th}>Status</th><th className={th}>Files</th></tr></thead>
+        <ScrollTable className="w-full"><thead><tr><th className={th}>Slot (exhibit to be observed)</th><th className={th}>Status</th><th className={th}>Files</th></tr></thead>
           <tbody>{slots.map((s) => {
             const st: FileStatus = ev.completeness === null ? 'not_started' : ev.completeness >= 0.999 ? 'reviewed' : ev.completeness > 0 ? 'in_progress' : 'not_started';
             return <tr key={s}><td className={td}>{s}</td><td className={td}><Chip tone={STATUS_TONE[st]}>{STATUS_LABEL[st]}</Chip></td><td className={cn(td, 'text-xs')}>{ev.files.map((f) => f.id).join(', ') || '—'}</td></tr>;
-          })}</tbody></table>
+          })}</tbody></ScrollTable>
         <div className="mt-3"><Btn size="sm" variant="outline" onClick={() => openDrawer(rid)}>Open in drawer</Btn></div>
       </Card>
       <Card title="One file, many sub-criteria">
@@ -147,12 +147,12 @@ function Alerts() {
     <>
       <ScreenIntro id="S11.4" goal="Nudges: missing, stale, unowned." />
       <Card title={`${alerts.length} alerts`} pad={false}>
-        <table className="w-full"><thead><tr><th className={th}>File</th><th className={th}>Title</th><th className={th}>Rule triggered</th><th className={th}>Owner</th></tr></thead>
+        <ScrollTable className="w-full"><thead><tr><th className={th}>File</th><th className={th}>Title</th><th className={th}>Rule triggered</th><th className={th}>Owner</th></tr></thead>
           <tbody>{alerts.map((a, i) => (
             <tr key={i} className="cursor-pointer hover:bg-sky-50" onClick={() => setSp({ s: 'S11.2', f: a.f.id })}>
               <td className={cn(td, 'font-bold text-sky-700')}>{a.f.id}</td><td className={cn(td, 'max-w-[320px]')}>{a.f.title}</td>
               <td className={td}><Chip tone={a.tone}>{a.rule}</Chip></td><td className={td}>{a.f.owner || '—'}</td></tr>
-          ))}</tbody></table>
+          ))}</tbody></ScrollTable>
       </Card>
     </>
   );

@@ -1,7 +1,7 @@
 import { ExternalLink, Inbox as InboxIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Btn, Card, Chip, EmptyState, PageHeader, RealityTag, SampleChip, Tabs, cn, td, th } from '../components/ui';
+import { Btn, Card, Chip, EmptyState, PageHeader, RealityTag, SampleChip, Tabs, cn, td, th, ScrollTable } from '../components/ui';
 import { daysUntil, fileLink, shortTitle } from '../lib/activity';
 import { STATE_LABEL } from '../lib/docflow';
 import { currentVersion, fmtDate, yearsLabel } from '../lib/docs';
@@ -45,7 +45,7 @@ export default function Inbox() {
 
   const docRows = (items: InboxDoc[], empty: string) =>
     items.length === 0 ? <EmptyState title="Nothing here" hint={empty} /> : (
-      <table className="w-full">
+      <ScrollTable className="w-full">
         <thead><tr><th className={th}>File</th><th className={th}>Document</th><th className={th}>Years</th><th className={th}>Uploaded by</th><th className={th}>Date</th><th className={th}>State</th><th className={th}><span className="sr-only">Open</span></th></tr></thead>
         <tbody>
           {items.map(({ doc, file }) => {
@@ -63,13 +63,13 @@ export default function Inbox() {
             );
           })}
         </tbody>
-      </table>
+      </ScrollTable>
     );
 
   /** One row per file: every document of it that is waiting on me. */
   const groupRows = (items: InboxGroup[], empty: string) =>
     items.length === 0 ? <EmptyState title="Nothing here" hint={empty} /> : (
-      <table className="w-full">
+      <ScrollTable className="w-full">
         <thead><tr><th className={th}>File</th><th className={th}>Documents</th><th className={th}>Years</th><th className={th}>Latest upload</th><th className={th}>Waiting</th><th className={th}><span className="sr-only">Open</span></th></tr></thead>
         <tbody>
           {items.map(({ file, branch, docs }) => {
@@ -88,12 +88,12 @@ export default function Inbox() {
             );
           })}
         </tbody>
-      </table>
+      </ScrollTable>
     );
 
   const reqRows = (items: typeof box.asked, who2: 'assignee' | 'creator', empty: string) =>
     items.length === 0 ? <EmptyState title="Nothing here" hint={empty} /> : (
-      <table className="w-full">
+      <ScrollTable className="w-full">
         <thead><tr><th className={th}>File</th><th className={th}>Years</th><th className={th}>{who2 === 'assignee' ? 'Asked by' : 'Asked of'}</th><th className={th}>Note</th><th className={th}>Due</th><th className={th}><span className="sr-only">Open</span></th></tr></thead>
         <tbody>
           {items.map(({ request: r, file }) => {
@@ -110,7 +110,7 @@ export default function Inbox() {
             );
           })}
         </tbody>
-      </table>
+      </ScrollTable>
     );
 
   return (

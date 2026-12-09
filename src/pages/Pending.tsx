@@ -2,7 +2,7 @@ import { BellRing, ExternalLink, ListChecks } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { isReadOnlyRole } from '../lib/access';
-import { Btn, Callout, Card, Chip, EmptyState, PageHeader, RealityTag, SampleChip, Select, Tabs, cn, td, th } from '../components/ui';
+import { Btn, Callout, Card, Chip, EmptyState, PageHeader, RealityTag, SampleChip, Select, Tabs, cn, td, th, ScrollTable } from '../components/ui';
 import { BRANCHES } from '../data/branches';
 import { roleById } from '../lib/modules';
 import { isOffice } from '../lib/offices';
@@ -122,7 +122,7 @@ export default function Pending() {
         const c = countBy(items);
         return (
           <Card key={name} pad={false} title={<span className="flex flex-wrap items-center gap-2">{name} <Chip>{items.length} pending</Chip>{c.overdue > 0 && <Chip tone="red">{c.overdue} overdue</Chip>}</span>}>
-            <table className="w-full">
+            <ScrollTable className="w-full">
               <thead><tr><th className={th}>What is pending</th>{r.switchBranch && <th className={th}>Branch</th>}<th className={th}>Course</th><th className={th}>Waiting on</th><th className={th}>Due</th><th className={th}><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {items.map((t) => (
@@ -139,7 +139,7 @@ export default function Pending() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ScrollTable>
           </Card>
         );
       })}

@@ -63,12 +63,12 @@ export function Card({ title, right, children, className, pad = true }: { title?
   return (
     <section className={cn('rounded-lg border border-slate-200 bg-white shadow-sm', className)}>
       {(title || right) && (
-        <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5">
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-slate-100 px-3 py-2.5 sm:px-4">
           <h3 className="text-sm font-semibold text-navy">{title}</h3>
           {right}
         </header>
       )}
-      <div className={pad ? 'p-4' : ''}>{children}</div>
+      <div className={pad ? 'p-3 sm:p-4' : ''}>{children}</div>
     </section>
   );
 }
@@ -328,4 +328,9 @@ export function Delta({ now, base, d = 2 }: { now: number; base: number; d?: num
       {diff > 0 ? '▲ +' : '▼ '}{fmt(diff, d)} vs sample
     </span>
   );
+}
+
+/** A table that scrolls sideways inside its own box on narrow screens instead of widening the whole page. */
+export function ScrollTable({ children, ...rest }: React.ComponentProps<'table'>) {
+  return <div className="relative max-w-full overflow-x-auto"><table {...rest}>{children}</table></div>;
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from 'recharts';
 import { ActionQueue } from '../components/blocks';
 import { ModulePage, Note, ScreenIntro } from '../components/Shell';
-import { Btn, Callout, Card, Chip, NumInput, cn, fmt, td, tdNum, th } from '../components/ui';
+import { Btn, Callout, Card, Chip, NumInput, cn, fmt, td, tdNum, th, ScrollTable } from '../components/ui';
 import { courseResults, fullOutcomeTable, outcomeTable, yearHeader } from '../lib/model';
 import { round } from '../lib/nba';
 import { POS, PSOS } from '../data/sample';
@@ -93,14 +93,14 @@ function CourseSheet() {
           </ol>
         </Card>
         <Card title="CAM for this course (from M3, read-only here)" pad={false}>
-          <table className="w-full">
+          <ScrollTable className="w-full">
             <thead><tr><th className={th}>CO</th>{usedCols.map((k) => <th key={k} className={cn(th, 'text-center')}>{k}</th>)}</tr></thead>
             <tbody>{course.cos.map((co) => (
               <tr key={co.id}><td className={cn(td, 'font-semibold')}>{co.id}</td>{usedCols.map((k) => (
                 <td key={k} className={cn(td, 'text-center font-semibold')} style={{ background: co.map[k] ? `rgba(66,156,205,${0.15 + co.map[k] * 0.25})` : undefined }}>{co.map[k] ?? ''}</td>
               ))}</tr>
             ))}</tbody>
-          </table>
+          </ScrollTable>
         </Card>
       </div>
       <Note>{yearHeader(cayStart, 0)} sheet. NBA evaluators scrutinise core course files for CAYm1 to CAYm3; locked snapshots for the earlier years are kept in the evidence vault. The engine is descriptive and retrospective: it does not predict or flag at-risk students.</Note>
@@ -181,16 +181,16 @@ function PoTables() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Table 3.8.2 · Indirect attainment (surveys)" pad={false}>
-          <table className="w-full"><thead><tr><th className={th}>Outcome</th><th className={cn(th, 'text-right')}>Indirect</th><th className={th}>Survey type and source</th></tr></thead>
-            <tbody>{table.map((t) => <tr key={t.code}><td className={td}>{t.code}</td><td className={tdNum}>{t.indirect !== undefined ? fmt(t.indirect, 1) : '—'}</td><td className={cn(td, 'text-xs text-slate-600')}>{a.indirect[t.code]?.source ?? ''}</td></tr>)}</tbody></table>
+          <ScrollTable className="w-full"><thead><tr><th className={th}>Outcome</th><th className={cn(th, 'text-right')}>Indirect</th><th className={th}>Survey type and source</th></tr></thead>
+            <tbody>{table.map((t) => <tr key={t.code}><td className={td}>{t.code}</td><td className={tdNum}>{t.indirect !== undefined ? fmt(t.indirect, 1) : '—'}</td><td className={cn(td, 'text-xs text-slate-600')}>{a.indirect[t.code]?.source ?? ''}</td></tr>)}</tbody></ScrollTable>
         </Card>
         <Card title={`Table 3.8.3 · Overall (${a.wDirect} / ${100 - a.wDirect}) against target ${fmt(a.target, 1)}`} pad={false}>
-          <table className="w-full"><thead><tr><th className={th}>Outcome</th><th className={cn(th, 'text-right')}>Direct</th><th className={cn(th, 'text-right')}>Indirect</th><th className={cn(th, 'text-right')}>Overall</th><th className={th}>Target</th></tr></thead>
+          <ScrollTable className="w-full"><thead><tr><th className={th}>Outcome</th><th className={cn(th, 'text-right')}>Direct</th><th className={cn(th, 'text-right')}>Indirect</th><th className={cn(th, 'text-right')}>Overall</th><th className={th}>Target</th></tr></thead>
             <tbody>{table.map((t) => (
               <tr key={t.code}><td className={td}>{t.code}</td><td className={tdNum}>{t.direct !== undefined ? fmt(t.direct) : '—'}</td><td className={tdNum}>{t.indirect !== undefined ? fmt(t.indirect, 1) : '—'}</td>
                 <td className={cn(tdNum, 'font-bold')}>{t.overall !== undefined ? fmt(t.overall) : '—'}</td>
                 <td className={td}>{t.met === null ? '—' : <Chip tone={t.met ? 'green' : 'red'}>{t.met ? 'Met' : 'Gap'}</Chip>}</td></tr>
-            ))}</tbody></table>
+            ))}</tbody></ScrollTable>
         </Card>
       </div>
 

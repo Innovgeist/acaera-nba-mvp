@@ -242,3 +242,16 @@ describe('plain names in the pending lists', () => {
     expect([...holders].some((h) => /^Professor F-\d{3}$/.test(h))).toBe(true);
   }, 60_000);
 });
+
+describe('sample history never lies in the future', () => {
+  it('keeps every seeded event before now, even just after midnight', async () => {
+    const { seedActivity } = await import('./activity');
+    await st().resetDemo();
+    const s = st();
+    const files = BRANCHES.map((b) => ({ id: b.id, files: (b.id === s.branch ? s.data : s.stash[b.id]).files }));
+    const now = new Date(Date.UTC(2026, 11, 9, 0, 30)); // 06:00 in India
+    const act = seedActivity({ docs: s.documents, users: s.users, files, now });
+    const late = [...act.audit.map((e) => e.at), ...act.comments.map((c) => c.at), ...act.notifications.map((n) => n.at)].filter((t) => Date.parse(t) > now.getTime());
+    expect(late).toEqual([]);
+  }, 60_000);
+});

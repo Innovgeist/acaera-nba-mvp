@@ -1,7 +1,7 @@
 import { Download, Package, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { ModulePage, Note, ScreenIntro } from '../components/Shell';
-import { Btn, Callout, Card, Chip, cn, fmt, td, tdNum, th } from '../components/ui';
+import { Btn, Callout, Card, Chip, cn, fmt, td, tdNum, th, ScrollTable } from '../components/ui';
 import { batchNames, yearHeader } from '../lib/model';
 import { useActor, useCan, useModel, useStore } from '../store';
 import { loadBlob, saveToDisk } from '../lib/docblobs';
@@ -107,8 +107,8 @@ function Consistency() {
       <ScreenIntro id="S13.2" goal="Catch contradictions between DCS, SAR tables and module calculators." />
       <Callout tone={bad ? 'bad' : warn ? 'warn' : 'ok'}>{checks.length} checks: {checks.length - bad - warn} pass, {warn} warning, {bad} mismatch.</Callout>
       <Card pad={false}>
-        <table className="w-full"><thead><tr><th className={th}>Check</th><th className={th}>Result</th><th className={th}>Detail</th></tr></thead>
-          <tbody>{checks.map((k) => <tr key={k.name}><td className={td}>{k.name}</td><td className={td}><Chip tone={tone[k.status]}>{k.status === 'ok' ? 'Pass' : k.status === 'warn' ? 'Warning' : 'Mismatch'}</Chip></td><td className={cn(td, 'text-xs text-slate-600')}>{k.detail}</td></tr>)}</tbody></table>
+        <ScrollTable className="w-full"><thead><tr><th className={th}>Check</th><th className={th}>Result</th><th className={th}>Detail</th></tr></thead>
+          <tbody>{checks.map((k) => <tr key={k.name}><td className={td}>{k.name}</td><td className={td}><Chip tone={tone[k.status]}>{k.status === 'ok' ? 'Pass' : k.status === 'warn' ? 'Warning' : 'Mismatch'}</Chip></td><td className={cn(td, 'text-xs text-slate-600')}>{k.detail}</td></tr>)}</tbody></ScrollTable>
       </Card>
       <Note>Edit a roster entry in M7 or an intake figure in M6 and re-open this screen to see a check change.</Note>
     </>
@@ -134,12 +134,12 @@ function SarMap() {
     <>
       <ScreenIntro id="S13.3" goal="Know what goes where." />
       <Card pad={false}>
-        <table className="w-full"><thead><tr><th className={th}>SAR table</th><th className={th}>Content</th><th className={th}>Owning module</th><th className={th}>Completeness</th><th className={th}>Last updated</th></tr></thead>
+        <ScrollTable className="w-full"><thead><tr><th className={th}>SAR table</th><th className={th}>Content</th><th className={th}>Owning module</th><th className={th}>Completeness</th><th className={th}>Last updated</th></tr></thead>
           <tbody>{rows.map(([t, d, mod, p]) => (
             <tr key={t}><td className={cn(td, 'font-semibold')}>{t}</td><td className={td}>{d}</td><td className={td}>{mod}</td>
               <td className={td}>{p === null ? <Chip>Not in this build</Chip> : <Chip tone={p >= 100 ? 'green' : 'amber'}>{p}%</Chip>}</td>
               <td className={td}>{p === null ? '—' : '20 Nov 2026 (sample)'}</td></tr>
-          ))}</tbody></table>
+          ))}</tbody></ScrollTable>
       </Card>
     </>
   );

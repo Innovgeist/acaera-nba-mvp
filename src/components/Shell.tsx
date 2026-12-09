@@ -1,4 +1,4 @@
-import { AlertTriangle, Bell, ChevronDown, Inbox as InboxIcon, Home, HelpCircle, ListChecks, LogOut, UserCircle2, BookOpenCheck, ClipboardCheck, Download, FolderOpen, Gauge, GraduationCap, LayoutDashboard, Lock, Plug, Settings, ShieldCheck, Target, Users, Wrench, Eye, FlaskConical, Building2, Info } from 'lucide-react';
+import { AlertTriangle, Bell, ChevronDown, Inbox as InboxIcon, Home, HelpCircle, ListChecks, LogOut, UserCircle2, BookOpenCheck, ClipboardCheck, Download, FolderOpen, Gauge, GraduationCap, LayoutDashboard, Lock, Plug, Settings, ShieldCheck, Target, Users, Wrench, Eye, FlaskConical, Building2, Info, Menu, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { MODULES, MODULE_HELP, ROLES, canOpen, moduleById, roleById, type ModuleId, type ModuleMeta } from '../lib/modules';
@@ -128,13 +128,13 @@ function UserMenu() {
 
   const others = users.filter((u) => u.status === 'active');
   return (
-    <div ref={box} className="relative border-l border-slate-200 pl-3 text-xs text-slate-700">
+    <div ref={box} className="relative border-l border-slate-200 pl-2 text-xs text-slate-700 sm:pl-3">
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}
         className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold text-navy hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky">
-        <UserCircle2 size={16} aria-hidden /> {who} <ChevronDown size={13} aria-hidden />
+        <UserCircle2 size={16} aria-hidden /> <span className="max-w-[6.5rem] truncate sm:max-w-none">{who}</span> <ChevronDown size={13} aria-hidden />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-50 mt-1 w-72 rounded-md border border-slate-200 bg-white p-2 shadow-lg">
+        <div role="menu" className="absolute right-0 top-full z-50 mt-1 w-72 max-w-[90vw] rounded-md border border-slate-200 bg-white p-2 shadow-lg">
           <div className="border-b border-slate-100 px-2 pb-2">
             <p className="text-sm font-semibold text-navy">{who}</p>
             <p className="text-slate-500">{me?.email ?? 'Signed in without an account (test session)'}</p>
@@ -169,20 +169,25 @@ function UserMenu() {
   );
 }
 
-function TopBar() {
+function TopBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean }) {
   const { tier, setTier, cayStart, setCay, role, branch, setBranch, data } = useStore();
   const r = roleById(role);
   const cayOptions = Array.from(new Set([2024, 2025, 2026, 2027, cayStart])).sort().map((y) => ({ value: y, label: `CAY ${cayLabel(y)}` }));
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
+    <header className="border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:z-40">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:px-4 lg:gap-x-4">
+        <button type="button" onClick={onMenu} aria-label="Open the menu" aria-expanded={menuOpen} aria-controls="side-nav"
+          className="-ml-1 rounded-md p-1.5 text-navy hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky lg:hidden">
+          <Menu size={20} aria-hidden />
+        </button>
         <Logo dark={false} />
         <div className="hidden min-w-0 border-l border-slate-200 pl-4 lg:block">
           <p className="truncate text-sm font-semibold text-navy">{data.institute.name}</p>
           <p className="text-[11px] text-slate-500">NBA Readiness Workspace</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 lg:ml-auto">
+        {/* Branch, tier and year: their own row on narrow screens, inline on wide ones. */}
+        <div className="order-3 flex w-full flex-wrap items-center gap-x-3 gap-y-2 lg:order-none lg:ml-auto lg:w-auto">
           {!isOffice(role) && (
             r.switchBranch ? (
               <label className="flex items-center gap-1.5 text-xs text-slate-600">
@@ -210,7 +215,9 @@ function TopBar() {
           </div>
 
           <Select ariaLabel="Current academic year" value={cayStart} onChange={setCay} options={cayOptions} />
+        </div>
 
+        <div className="order-2 ml-auto flex items-center gap-2 lg:order-none lg:ml-0 lg:gap-3">
           <NotificationBell />
           <UserMenu />
         </div>
@@ -255,12 +262,12 @@ function PendingLink() {
   return (
     <NavLink to="/pending" className={({ isActive }) => cn('flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky', isActive ? 'bg-navy-50 text-navy' : 'text-navy hover:bg-slate-100')}>
       <ListChecks size={16} aria-hidden /> {watching ? 'Pending (overview)' : 'Pending actions'}
-      {!watching && c.overdue > 0 && <span className="ml-auto rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white" title={`${c.overdue} overdue of ${c.total} items`}>{c.overdue} overdue</span>}
+      {!watching && c.overdue > 0 && <span className="ml-auto shrink-0 whitespace-nowrap rounded-full bg-red-600 px-1.5 py-px text-[10px] font-bold text-white" title={`${c.overdue} overdue of ${c.total} items`}>{c.overdue} overdue</span>}
     </NavLink>
   );
 }
 
-function SideNav() {
+function SideNav({ open, onClose }: { open: boolean; onClose: () => void }) {
   const role = useStore((st) => st.role);
   const r = roleById(role);
   const item = (m: ModuleMeta) => {
@@ -289,7 +296,15 @@ function SideNav() {
   const top = ({ isActive }: { isActive: boolean }) =>
     cn('flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky', isActive ? 'bg-navy-50 text-navy' : 'text-navy hover:bg-slate-100');
   return (
-    <nav aria-label="Modules" className="sticky top-[78px] max-h-[calc(100vh-78px)] w-56 shrink-0 self-start overflow-y-auto border-r border-slate-200 bg-white p-3">
+    <nav id="side-nav" aria-label="Modules" onClick={(e) => { if ((e.target as HTMLElement).closest('a')) onClose(); }}
+      className={cn('overflow-y-auto border-r border-slate-200 bg-white p-3',
+        // Narrow screens: a slide-in menu over the page, opened from the header. Wide screens: a fixed column beside the page.
+        open ? 'fixed inset-y-0 left-0 z-50 block w-64 max-w-[85vw] shadow-xl' : 'hidden',
+        'lg:sticky lg:top-[78px] lg:z-auto lg:block lg:max-h-[calc(100vh-78px)] lg:w-56 lg:max-w-none lg:shrink-0 lg:self-start lg:shadow-none')}>
+      <div className="mb-2 flex items-center justify-between lg:hidden">
+        <Logo dark={false} />
+        <button type="button" onClick={onClose} aria-label="Close the menu" className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky"><X size={18} aria-hidden /></button>
+      </div>
       {r.home && <NavLink to="/home" className={top}><Home size={16} aria-hidden /> My workspace</NavLink>}
       <PendingLink />
       <InboxLink />
@@ -353,20 +368,31 @@ export function Layout() {
   }, [pathname, shown]);
   const loading = shown !== pathname && NAV_DELAY_MS > 0;
 
+  // The slide-in menu (narrow screens) closes when the page changes or Escape is pressed.
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => { setMenuOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   if (!session) return <Navigate to="/signin" replace />;
   if (blocked) return <Navigate to={roleById(role).landing} replace />;
   const pageName = MODULES.find((m) => m.path === pathname)?.name ?? (pathname === '/home' ? 'your workspace' : pathname === '/pending' ? 'pending actions' : pathname === '/inbox' ? 'your inbox' : pathname === '/admin' ? 'administration' : pathname === '/guide' ? 'the demo guide' : 'the page');
   return (
     <div className="min-h-screen bg-paper">
-      <TopBar />
+      <TopBar onMenu={() => setMenuOpen(true)} menuOpen={menuOpen} />
       {typeof window !== 'undefined' && storageMode() === 'memory' && (
         <div role="alert" className="border-b border-amber-300 bg-amber-50 px-4 py-1.5 text-xs text-amber-900">
           This browser is blocking storage, so accounts and anything you upload will be lost when you reload. Open the demo in a normal (not private) window.
         </div>
       )}
+      {menuOpen && <div className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden" aria-hidden onClick={() => setMenuOpen(false)} />}
       <div className="flex">
-        <SideNav />
-        <main className="min-w-0 flex-1 p-5">
+        <SideNav open={menuOpen} onClose={() => setMenuOpen(false)} />
+        <main className="min-w-0 flex-1 p-3 sm:p-5">
           {loading ? <PageLoader label={pageName} /> : <Outlet />}
         </main>
       </div>

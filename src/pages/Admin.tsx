@@ -73,7 +73,7 @@ function UsersTab({ canManage }: { canManage: boolean }) {
       <Card
         title="People with an account"
         right={
-          <div className="flex items-center gap-2 text-xs text-slate-600">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
             <Chip tone="green">{counts.active} active</Chip><Chip tone="amber">{counts.invited} invited</Chip><Chip tone="slate">{counts.suspended} suspended</Chip>
             <Select<'all' | UserStatus> ariaLabel="Show users" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'Everyone' }, { value: 'active', label: 'Active' }, { value: 'invited', label: 'Invited' }, { value: 'suspended', label: 'Suspended' }]} />
           </div>

@@ -1,6 +1,6 @@
 import { CalculatorCard } from '../components/blocks';
 import { ModulePage, Note, ScreenIntro } from '../components/Shell';
-import { Callout, Card, Chip, NumInput, SourceBadge, cn, fmt, td, tdNum, th } from '../components/ui';
+import { Callout, Card, Chip, NumInput, SourceBadge, cn, fmt, td, tdNum, th, ScrollTable } from '../components/ui';
 import { batchNames, yearHeader } from '../lib/model';
 import { round } from '../lib/nba';
 import { useBaseline, useModel, useStore } from '../store';
@@ -75,7 +75,7 @@ function Enrolment() {
         formula="ER = N1 / N × 100 for CAY, CAYm1, CAYm2; average; bands ≥90 = 20, ≥80 = 17, ≥70 = 14, ≥60 = 11, ≥50 = 8, ≥40 = 5, else 0."
         steps={[0, 1, 2].map((k) => `${yearHeader(cayStart, k)}: ${data.admissions[k].n1} / ${data.admissions[k].n} × 100 = ${fmt(c.er.ratios[k])}`).concat([`Average = ${fmt(c.er.average)}%`, `Band lookup → ${c.er.marks} marks`])}
       >
-        <table className="w-full min-w-[520px]">
+        <ScrollTable className="w-full min-w-[520px]">
           <thead><tr><th className={th}>Academic year</th><th className={cn(th, 'text-right')}>N1 admitted</th><th className={cn(th, 'text-right')}>N sanctioned</th><th className={cn(th, 'text-right')}>ER %</th></tr></thead>
           <tbody>
             {[0, 1, 2].map((k) => (
@@ -87,7 +87,7 @@ function Enrolment() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </ScrollTable>
       </CalculatorCard>
     </>
   );
@@ -111,7 +111,7 @@ function Success() {
         steps={c.sr.batches.map((b, i) => `${batchNames[i]}: A = max(${b.raw}, ${b.floor}) = ${b.base}; SR = ${b.b} / ${b.base} × 100 = ${fmt(c.sr.rates[i])}`)}
         note={anyFloor && <span>The floor rule is applied wherever raw A is below N + N2.</span>}
       >
-        <table className="w-full min-w-[820px]">
+        <ScrollTable className="w-full min-w-[820px]">
           <thead>
             <tr>
               <th className={th}>Batch</th><th className={th}>Admitted in</th>
@@ -134,7 +134,7 @@ function Success() {
               );
             })}
           </tbody>
-        </table>
+        </ScrollTable>
       </CalculatorCard>
       {anyFloor && (
         <Callout tone="warn" title="Floor rule applied">
@@ -166,7 +166,7 @@ function Api() {
           steps={[1, 2, 3].map((k) => { const i = data.api[sy][k - 1]; return `${yearHeader(cayStart, k)}: ${i.gpa} × (${i.successful} / ${i.appeared}) = ${fmt(c.apiYears[sy].values[k - 1])}`; })}
           note={sy === 0 && <span><strong>Note:</strong> marks are assumed equal to the average API on a 10-point scale; the guidelines do not print a separate marks formula. Verify against the SAR before formal use.</span>}
         >
-          <table className="w-full min-w-[560px]">
+          <ScrollTable className="w-full min-w-[560px]">
             <thead><tr><th className={th}>Academic year</th><th className={cn(th, 'text-right')}>Mean GPA (X)</th><th className={cn(th, 'text-right')}>Successful (Y)</th><th className={cn(th, 'text-right')}>Appeared (Z)</th><th className={cn(th, 'text-right')}>API</th></tr></thead>
             <tbody>
               {[1, 2, 3].map((k) => {
@@ -182,7 +182,7 @@ function Api() {
                 );
               })}
             </tbody>
-          </table>
+          </ScrollTable>
         </CalculatorCard>
       ))}
     </>
@@ -205,7 +205,7 @@ function Placement() {
         formula="P = (X + Y + Z) / FS × 100 per graduating batch; points = 0.3 × average P. FS (final-year students) is floored at N + N2."
         steps={c.pl.batches.map((b, i) => `${batchNames[i]}: (${b.x} + ${b.y} + ${b.z}) / ${c.pl.fs[i]} × 100 = ${fmt(c.pl.index[i])}${c.pl.floorApplied[i] ? ` (FS floored from ${b.fsRaw} to ${b.floor})` : ''}`)}
       >
-        <table className="w-full min-w-[820px]">
+        <ScrollTable className="w-full min-w-[820px]">
           <thead>
             <tr>
               <th className={th}>Batch</th>
@@ -226,7 +226,7 @@ function Placement() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </ScrollTable>
       </CalculatorCard>
       {anyFloor && <Callout tone="warn">Floor rule applied: where the final-year count is below N + N2, N + N2 is used as FS.</Callout>}
       <Card title="Evidence slot: placed list">
@@ -251,12 +251,12 @@ function Professional() {
     <>
       <ScreenIntro id="S6.6" goal="Professional activities, 25 marks (self-scored against the rubric)." />
       <Card title="4.7 scoring" right={<span className="text-lg font-bold text-navy">{fmt(total, 1)} <span className="text-sm font-medium text-slate-500">/ {max}</span></span>} pad={false}>
-        <table className="w-full">
+        <ScrollTable className="w-full">
           <thead><tr><th className={th}>Clause</th><th className={th}>Sub-criterion</th><th className={cn(th, 'text-right')}>Max</th><th className={cn(th, 'text-right')}>Marks</th><th className={th}>Source</th></tr></thead>
           <tbody>
             {rows.map((r) => <tr key={r.id}><td className={cn(td, 'font-semibold text-sky-700')}>{r.clause}</td><td className={td}>{r.title}</td><td className={tdNum}>{r.max}</td><td className={cn(tdNum, 'font-semibold')}>{fmt(r.marks, 1)}</td><td className={td}><SourceBadge kind={r.source} /></td></tr>)}
           </tbody>
-        </table>
+        </ScrollTable>
       </Card>
       <div className="grid gap-4 md:grid-cols-2">
         {registers.map((r) => (

@@ -27,6 +27,9 @@ body::after {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><text x='20' y='120' transform='rotate(-24 160 100)' font-family='Arial' font-weight='700' font-size='26' fill='%232b5280'>SAMPLE DATA</text></svg>");
 }
 
+/* Grid children may shrink below their content width, so a wide table or long word scrolls or wraps inside its card instead of widening the page. */
+main .grid > * { min-width: 0; }
+
 :focus-visible { outline: 2px solid var(--color-sky); outline-offset: 1px; }
 
 @media print {

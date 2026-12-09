@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { ModulePage, Note, ScreenIntro } from '../components/Shell';
-import { Btn, Callout, Card, Chip, Field, Select, TextInput, cn, td, th } from '../components/ui';
+import { Btn, Callout, Card, Chip, Field, Select, TextInput, cn, td, th, ScrollTable } from '../components/ui';
 import { yearHeader, yearLabel, offsetName, batchNames } from '../lib/model';
 import { ROLES, MODULES } from '../lib/modules';
 import { CRITERIA } from '../lib/register';
@@ -21,7 +21,7 @@ function RoleChooser() {
       <ScreenIntro id="S0.1" goal="Let the presenter switch persona without typing a password." />
       <Callout tone="info">Demo shortcut. Switching signs you in as that role's demo account without a password and is recorded in the audit trail. To test the real sign-in, sign out and use the sign-in page.</Callout>
       <Card pad={false}>
-        <table className="w-full">
+        <ScrollTable className="w-full">
           <thead><tr><th className={th}>Role</th><th className={th}>Cares about</th><th className={th}>Lands on</th><th className={th}>Can edit</th><th className={th} /></tr></thead>
           <tbody>
             {ROLES.map((r) => (
@@ -38,7 +38,7 @@ function RoleChooser() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </ScrollTable>
       </Card>
     </>
   );
@@ -189,13 +189,13 @@ function AcademicYear() {
         <Card title="Current Academic Year (CAY)">
           <Field label="CAY"><Select ariaLabel="Current Academic Year" value={cayStart} onChange={setCay} options={opts} /></Field>
           <p className="mt-3 text-sm text-slate-700">Every table shows both label and calendar year, for example <strong>{yearHeader(cayStart, 1)}</strong>.</p>
-          <table className="mt-3 w-full">
+          <ScrollTable className="mt-3 w-full">
             <thead><tr><th className={th}>Label</th><th className={th}>Academic year</th></tr></thead>
             <tbody>
               {rows.map((k) => <tr key={k}><td className={td}>{offsetName(k)}</td><td className={td}>{yearLabel(cayStart, k)}</td></tr>)}
               {batchNames.map((b, i) => <tr key={b}><td className={td}>{b} <span className="text-xs text-slate-500">(graduating batch)</span></td><td className={td}>{yearLabel(cayStart, i + 1)}</td></tr>)}
             </tbody>
-          </table>
+          </ScrollTable>
         </Card>
         <Card title="Assessment windows">
           <ul className="space-y-2 text-sm text-slate-700">

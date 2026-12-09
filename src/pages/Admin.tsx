@@ -14,6 +14,8 @@ import { useActor, useCan, useCurrentUser, useStore } from '../store';
 import type { BranchId, RoleId, User, UserStatus } from '../types';
 
 type Tab = 'users' | 'roles' | 'audit' | 'data';
+/** all: the IQAC Coordinator. dept: a Head of Department, for the professors of their own department. none: read only. */
+type Mode = 'all' | 'dept' | 'none';
 
 const STATUS_TONE: Record<UserStatus, 'green' | 'amber' | 'slate'> = { active: 'green', invited: 'amber', suspended: 'slate' };
 const STATUS_WORD: Record<UserStatus, string> = { active: 'Active', invited: 'Invited, not activated', suspended: 'Suspended' };
@@ -26,6 +28,8 @@ export default function Admin() {
   const canUsers = useCan('user.view');
   const canAudit = useCan('audit.view');
   const canManage = useCan('user.manage');
+  const canDept = useCan('dept.manage');
+  const mode: Mode = canManage ? 'all' : canDept ? 'dept' : 'none';
   const [sp, setSp] = useSearchParams();
   const tabs = ([
     canUsers && { key: 'users', label: 'Users' },
@@ -47,7 +51,7 @@ export default function Admin() {
         <div className="mt-2"><Tabs<Tab> label="Administration" active={tab} onChange={(k) => setSp({ s: k }, { replace: true })} tabs={tabs} /></div>
       </PageHeader>
       <Callout tone="info"><span className="flex items-center gap-2"><Lock size={14} aria-hidden /> Access rules here run in the browser for the demo. They show how the product behaves; a real deployment would enforce them on a server.</span></Callout>
-      {tab === 'users' && <UsersTab canManage={canManage} />}
+      {tab === 'users' && <UsersTab mode={mode} branch={actor.branch} />}
       {tab === 'roles' && <RolesTab />}
       {tab === 'audit' && <AuditTab scope={actor.role ? scopeOf(actor.role, 'audit.view') : undefined} branch={actor.branch} />}
       {tab === 'data' && <DataTab canManage={canManage} />}
@@ -57,8 +61,11 @@ export default function Admin() {
 
 // ---------------------------------------------------------------- Users
 
-function UsersTab({ canManage }: { canManage: boolean }) {
-  const users = useStore((s) => s.users);
+function UsersTab({ mode, branch }: { mode: Mode; branch?: BranchId }) {
+  const allUsers = useStore((s) => s.users);
+  // A Head of Department sees the people of their own department; the IQAC Coordinator and read-only roles see everyone.
+  const users = useMemo(() => (mode === 'dept' ? allUsers.filter((u) => u.branch === branch) : allUsers), [allUsers, mode, branch]);
+  const canManage = mode !== 'none';
   const me = useCurrentUser();
   const { setUserStatus, reissueInvite, notify } = useStore.getState();
   const [edit, setEdit] = useState<string | null>(null);
@@ -69,7 +76,7 @@ function UsersTab({ canManage }: { canManage: boolean }) {
   const act = (r: { ok: boolean; message?: string }, ok: string) => notify(r.ok ? ok : r.message ?? 'That did not work.');
   return (
     <div className="space-y-4">
-      {canManage && <InviteForm />}
+      {canManage && <InviteForm dept={mode === 'dept' ? branch : undefined} />}
       <Card
         title="People with an account"
         right={
@@ -80,14 +87,15 @@ function UsersTab({ canManage }: { canManage: boolean }) {
         }
         pad={false}
       >
-        {!canManage && <p className="border-b border-slate-100 px-3 py-2 text-xs text-slate-600">You can see who has an account. Only the IQAC Coordinator can invite, suspend or change people.</p>}
+        {mode === 'none' && <p className="border-b border-slate-100 px-3 py-2 text-xs text-slate-600">You can see who has an account. Only the IQAC Coordinator can invite, suspend or change people.</p>}
+        {mode === 'dept' && <p className="border-b border-slate-100 px-3 py-2 text-xs text-slate-600">You manage the professors and course allocation of {branch}. Roles, Heads of Department and other departments are managed by the IQAC Coordinator.</p>}
         {list.length === 0 ? <EmptyState title="No users in this view" hint="Choose Everyone to see all accounts." /> : (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead><tr><th className={th}>Person</th><th className={th}>Role</th><th className={th}>Status</th><th className={th}>Last sign-in</th>{canManage && <th className={th}>Actions</th>}</tr></thead>
               <tbody>
                 {list.map((u) => (
-                  <UserRows key={u.id} u={u} isMe={u.id === me?.id} canManage={canManage} editing={edit === u.id} onEdit={(on) => setEdit(on ? u.id : null)}
+                  <UserRows key={u.id} u={u} isMe={u.id === me?.id} canManage={mode === 'all' || (mode === 'dept' && u.role === 'faculty' && u.branch === branch)} canRole={mode === 'all'} editing={edit === u.id} onEdit={(on) => setEdit(on ? u.id : null)}
                     onStatus={(st) => act(setUserStatus(u.id, st), st === 'suspended' ? `${u.displayName} is suspended.` : `${u.displayName} can sign in again.`)}
                     onReissue={() => act(reissueInvite(u.id), 'New code issued.')} />
                 ))}
@@ -137,7 +145,7 @@ function CourseEditor({ u }: { u: User }) {
   );
 }
 
-function UserRows({ u, isMe, canManage, editing, onEdit, onStatus, onReissue }: { u: User; isMe: boolean; canManage: boolean; editing: boolean; onEdit: (on: boolean) => void; onStatus: (s: UserStatus) => void; onReissue: () => void }) {
+function UserRows({ u, isMe, canManage, canRole, editing, onEdit, onStatus, onReissue }: { u: User; isMe: boolean; canManage: boolean; canRole: boolean; editing: boolean; onEdit: (on: boolean) => void; onStatus: (s: UserStatus) => void; onReissue: () => void }) {
   const [courses, setCourses] = useState(false);
   const hasCourses = u.role === 'faculty' && !!u.branch && !!u.person && u.status !== 'suspended';
   return (
@@ -157,13 +165,13 @@ function UserRows({ u, isMe, canManage, editing, onEdit, onStatus, onReissue }: 
               {u.status === 'suspended' && <Btn size="sm" variant="outline" onClick={() => onStatus('active')}>Reactivate</Btn>}
               {u.status === 'invited' && <Btn size="sm" variant="outline" onClick={onReissue}><KeyRound size={12} aria-hidden /> New code</Btn>}
               {hasCourses && <Btn size="sm" variant="ghost" onClick={() => setCourses(!courses)} aria-expanded={courses}>{courses ? 'Hide courses' : 'Courses'}</Btn>}
-              <Btn size="sm" variant="ghost" onClick={() => onEdit(!editing)}>{editing ? 'Close' : 'Change role'}</Btn>
+              {canRole && <Btn size="sm" variant="ghost" onClick={() => onEdit(!editing)}>{editing ? 'Close' : 'Change role'}</Btn>}
             </span>
           </td>
         )}
       </tr>
       {courses && hasCourses && canManage && <tr><td colSpan={5} className="border-t border-slate-100 bg-slate-50 px-3 py-3"><CourseEditor u={u} /></td></tr>}
-      {editing && canManage && <tr><td colSpan={5} className="border-t border-slate-100 bg-slate-50 px-3 py-3"><RoleEditor u={u} onDone={() => onEdit(false)} /></td></tr>}
+      {editing && canRole && <tr><td colSpan={5} className="border-t border-slate-100 bg-slate-50 px-3 py-3"><RoleEditor u={u} onDone={() => onEdit(false)} /></td></tr>}
     </>
   );
 }
@@ -213,26 +221,28 @@ function RoleEditor({ u, onDone }: { u: User; onDone: () => void }) {
   );
 }
 
-function InviteForm() {
+function InviteForm({ dept }: { dept?: BranchId }) {
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [role, setRole] = useState<RoleId>('faculty');
-  const [branch, setBranch] = useState<BranchId>('CSE');
+  const [branch, setBranch] = useState<BranchId>(dept ?? 'CSE');
   const [person, setPerson] = useState('');
   const [err, setErr] = useState('');
   const [made, setMade] = useState<User | null>(null);
   const submit = () => {
     setErr('');
-    const r = useStore.getState().inviteUser({ email, displayName: name, role, branch: needsBranch(role) ? branch : undefined, person: role === 'faculty' ? person.trim() : undefined });
+    const r = useStore.getState().inviteUser({ email, displayName: name, role: dept ? 'faculty' : role, branch: dept ?? (needsBranch(role) ? branch : undefined), person: (dept || role === 'faculty') ? person.trim() : undefined });
     if (!r.ok) { setErr(r.message); return; }
     setMade(r.user); setEmail(''); setName(''); setPerson('');
   };
   return (
-    <Card title="Invite someone" right={<span className="text-xs text-slate-500">No email is sent in the demo. You get a one-time code to hand over.</span>}>
+    <Card title={dept ? `Invite a professor to ${dept}` : 'Invite someone'} right={<span className="text-xs text-slate-500">No email is sent in the demo. You get a one-time code to hand over.</span>}>
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Email"><TextInput type="email" ariaLabel="Email" value={email} onChange={setEmail} placeholder="name@demo.acaera.in" className="w-56" autoComplete="off" /></Field>
         <Field label="Display name" hint="A role title or a pseudonym ID."><TextInput ariaLabel="Display name" value={name} onChange={setName} placeholder="Professor F-031" className="w-48" /></Field>
-        <RoleFields {...{ role, branch, person, setRole, setBranch, setPerson }} />
+        {dept
+          ? <Field label="Professor ID" hint="A pseudonym such as F-014, never a name."><TextInput ariaLabel="Professor ID" value={person} onChange={setPerson} placeholder="F-031" className="w-28" /></Field>
+          : <RoleFields {...{ role, branch, person, setRole, setBranch, setPerson }} />}
         <Btn onClick={submit}><UserPlus size={14} aria-hidden /> Send invitation</Btn>
       </div>
       {err && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{err}</p>}

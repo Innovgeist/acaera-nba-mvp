@@ -192,6 +192,14 @@ export const useStore = create<UiState & Actions>()(
         const u = me();
         return !!u && can({ role: u.role, userId: u.id, branch: u.branch, person: u.person }, 'user.manage');
       };
+      /** What the signed-in person may manage: everyone (IQAC Coordinator), the professors and courses of their own department (Head of Department), or nothing. */
+      const manageScope = (): { all: boolean; branch?: BranchId } | null => {
+        const u = me();
+        if (!u) return null;
+        if (canManage()) return { all: true };
+        return can({ role: u.role, userId: u.id, branch: u.branch, person: u.person }, 'dept.manage') && u.branch ? { all: false, branch: u.branch } : null;
+      };
+      const DEPT_ONLY = 'Heads of Department can manage professors of their own department only.';
       /** Recompute the cached status, years covered and counts of every evidence file from the documents. */
       const syncAll = (s: UiState) => {
         syncFiles(s.data.files, s.documents, s.branch);
@@ -413,7 +421,9 @@ export const useStore = create<UiState & Actions>()(
         },
 
         inviteUser: (input) => {
-          if (!canManage()) return { ok: false, message: 'Only the IQAC Coordinator can invite users.' };
+          const scope = manageScope();
+          if (!scope) return { ok: false, message: 'Only the IQAC Coordinator or a Head of Department can invite users.' };
+          if (!scope.all && (input.role !== 'faculty' || input.branch !== scope.branch)) return { ok: false, message: 'A Head of Department can invite professors to their own department only.' };
           const email = norm(input.email);
           if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, message: 'Enter a valid email address.' };
           if (get().users.some((u) => u.email === email)) return { ok: false, message: 'A user with this email already exists.' };
@@ -429,9 +439,11 @@ export const useStore = create<UiState & Actions>()(
         },
 
         setUserStatus: (userId, status) => {
-          if (!canManage()) return { ok: false, message: 'Only the IQAC Coordinator can change users.' };
+          const scope = manageScope();
+          if (!scope) return { ok: false, message: 'Only the IQAC Coordinator or a Head of Department can change users.' };
           const target = get().users.find((u) => u.id === userId);
           if (!target) return { ok: false, message: 'User not found.' };
+          if (!scope.all && !(target.role === 'faculty' && target.branch === scope.branch)) return { ok: false, message: DEPT_ONLY };
           if (userId === get().sessionUserId && status === 'suspended') return { ok: false, message: 'You cannot suspend your own account.' };
           const admins = get().users.filter((u) => u.role === 'iqac' && u.status === 'active');
           if (target.role === 'iqac' && status === 'suspended' && admins.length <= 1) return { ok: false, message: 'At least one active IQAC Coordinator must remain.' };
@@ -445,7 +457,7 @@ export const useStore = create<UiState & Actions>()(
         },
 
         changeUserRole: (userId, input) => {
-          if (!canManage()) return { ok: false, message: 'Only the IQAC Coordinator can change users.' };
+          if (!canManage()) return { ok: false, message: 'Only the IQAC Coordinator can change roles.' };
           const target = get().users.find((u) => u.id === userId);
           if (!target) return { ok: false, message: 'User not found.' };
           const admins = get().users.filter((u) => u.role === 'iqac' && u.status === 'active');
@@ -463,7 +475,9 @@ export const useStore = create<UiState & Actions>()(
         },
 
         assignCourse: (branch, code, person) => {
-          if (!canManage()) return { ok: false, message: 'Only the IQAC Coordinator can assign courses.' };
+          const scope = manageScope();
+          if (!scope) return { ok: false, message: 'Only the IQAC Coordinator or a Head of Department can assign courses.' };
+          if (!scope.all && branch !== scope.branch) return { ok: false, message: 'A Head of Department can allocate courses in their own department only.' };
           const s0 = get();
           const course = (branch === s0.branch ? s0.data : s0.stash[branch]).courses.find((c) => c.code === code);
           if (!course) return { ok: false, message: 'That course does not exist.' };
@@ -481,8 +495,10 @@ export const useStore = create<UiState & Actions>()(
         },
 
         reissueInvite: (userId) => {
-          if (!canManage()) return { ok: false, message: 'Only the IQAC Coordinator can change users.' };
+          const scope = manageScope();
+          if (!scope) return { ok: false, message: 'Only the IQAC Coordinator or a Head of Department can change users.' };
           const target = get().users.find((u) => u.id === userId);
+          if (target && !scope.all && !(target.role === 'faculty' && target.branch === scope.branch)) return { ok: false, message: DEPT_ONLY };
           if (!target || target.status !== 'invited') return { ok: false, message: 'Only users who have not activated yet can get a new code.' };
           set((s) => { const u = s.users.find((x) => x.id === userId)!; u.inviteCode = inviteCode(); push(s, s.users.find((x) => x.id === s.sessionUserId), 'user.reinvite', u.email); });
           return { ok: true };

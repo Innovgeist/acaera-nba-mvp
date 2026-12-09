@@ -255,3 +255,43 @@ describe('sample history never lies in the future', () => {
     expect(late).toEqual([]);
   }, 60_000);
 });
+
+describe('a Head of Department manages their own department', () => {
+  const fresh = async () => {
+    await st().resetDemo();
+    useStore.setState({ ready: true, branch: 'CSE', data: branchData('CSE'), stash: Object.fromEntries(BRANCHES.map((b) => [b.id, branchData(b.id)])) as Record<BranchId, DataState> });
+  };
+
+  it('invites a professor to their own department only, as a professor only', async () => {
+    await fresh();
+    st().switchUser('u-hod.cse');
+    expect(st().inviteUser({ email: 'f090@demo.acaera.in', displayName: 'Professor F-090', role: 'faculty', branch: 'CSE', person: 'F-090' }).ok).toBe(true);
+    expect(st().inviteUser({ email: 'f091@demo.acaera.in', displayName: 'Professor F-091', role: 'faculty', branch: 'IT', person: 'F-091' }).ok).toBe(false); // another department
+    expect(st().inviteUser({ email: 'x@demo.acaera.in', displayName: 'Library', role: 'library' }).ok).toBe(false); // not a professor
+    expect(st().inviteUser({ email: 'h@demo.acaera.in', displayName: 'HoD', role: 'hod', branch: 'CSE' }).ok).toBe(false);
+  }, 60_000);
+
+  it('allocates courses and suspends professors in their department, but not elsewhere and not roles', async () => {
+    await fresh();
+    st().switchUser('u-hod.cse');
+    const code = st().data.courses[0].code;
+    expect(st().assignCourse('CSE', code, 'F-021')).toEqual({ ok: true });
+    expect(st().data.courses.find((c) => c.code === code)!.faculty).toBe('Faculty F-021');
+    expect(st().assignCourse('IT', st().stash.IT.courses[0].code, 'F-114').ok).toBe(false);
+    expect(st().setUserStatus('u-f021', 'suspended').ok).toBe(true);
+    const itProf = st().users.find((u) => u.role === 'faculty' && u.branch === 'IT')!;
+    expect(st().setUserStatus(itProf.id, 'suspended').ok).toBe(false);
+    expect(st().setUserStatus('u-hod.it', 'suspended').ok).toBe(false);
+    expect(st().changeUserRole('u-f014', { role: 'registrar' }).ok).toBe(false);
+    expect(st().exportDemo()).resolves.toMatchObject({ ok: false });
+  }, 60_000);
+
+  it('gives the HoD the department Users view and nobody else below IQAC', async () => {
+    const { can } = await import('./access');
+    const hod = { role: 'hod' as const, branch: 'CSE' as BranchId };
+    expect(can(hod, 'dept.manage', { branch: 'CSE' })).toBe(true);
+    expect(can(hod, 'dept.manage', { branch: 'IT' })).toBe(false);
+    for (const r of ['faculty', 'director', 'dean', 'library', 'consultant'] as const) expect(can({ role: r }, 'dept.manage')).toBe(false);
+    expect(can({ role: 'iqac' }, 'dept.manage', { branch: 'IT' })).toBe(true);
+  });
+});

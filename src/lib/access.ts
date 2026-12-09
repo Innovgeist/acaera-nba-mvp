@@ -15,7 +15,7 @@ import type { BranchId, RoleId } from '../types';
 export type Action =
   | 'doc.view' | 'doc.download' | 'doc.upload' | 'doc.version' | 'doc.delete' | 'doc.submit'
   | 'doc.review' | 'doc.verify' | 'doc.assign' | 'doc.comment'
-  | 'signoff.give' | 'user.view' | 'user.manage' | 'audit.view' | 'pack.export';
+  | 'signoff.give' | 'user.view' | 'user.manage' | 'dept.manage' | 'audit.view' | 'pack.export';
 
 export type Scope = 'college' | 'branch' | 'office' | 'own' | 'visit';
 
@@ -32,7 +32,8 @@ export const ACTIONS: { id: Action; label: string }[] = [
   { id: 'doc.comment', label: 'Comment' },
   { id: 'signoff.give', label: 'Give sign-off' },
   { id: 'user.view', label: 'See the user directory' },
-  { id: 'user.manage', label: 'Invite, suspend and change users' },
+  { id: 'user.manage', label: 'Invite, suspend and change any user' },
+  { id: 'dept.manage', label: 'Invite professors and allocate courses' },
   { id: 'audit.view', label: 'Read the audit trail' },
   { id: 'pack.export', label: 'Export the visit pack' },
 ];
@@ -48,11 +49,11 @@ export const PERMISSIONS: Record<RoleId, Partial<Record<Action, Scope>>> = {
   iqac: {
     'doc.view': 'college', 'doc.download': 'college', 'doc.upload': 'college', 'doc.version': 'college', 'doc.delete': 'college', 'doc.submit': 'college',
     'doc.review': 'college', 'doc.verify': 'college', 'doc.assign': 'college', 'doc.comment': 'college',
-    'user.view': 'college', 'user.manage': 'college', 'audit.view': 'college', 'pack.export': 'college',
+    'user.view': 'college', 'user.manage': 'college', 'dept.manage': 'college', 'audit.view': 'college', 'pack.export': 'college',
   },
   hod: {
     'doc.view': 'branch', 'doc.download': 'branch', 'doc.upload': 'branch', 'doc.version': 'branch', 'doc.delete': 'branch', 'doc.submit': 'branch',
-    'doc.review': 'branch', 'doc.assign': 'branch', 'doc.comment': 'branch', 'audit.view': 'branch', 'pack.export': 'branch',
+    'doc.review': 'branch', 'doc.assign': 'branch', 'doc.comment': 'branch', 'user.view': 'branch', 'dept.manage': 'branch', 'audit.view': 'branch', 'pack.export': 'branch',
   },
   faculty: { 'doc.view': 'own', 'doc.download': 'own', 'doc.upload': 'own', 'doc.version': 'own', 'doc.delete': 'own', 'doc.submit': 'own', 'doc.comment': 'own' },
   registrar: OFFICE_RIGHTS,
